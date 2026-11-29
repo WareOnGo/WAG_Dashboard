@@ -61,3 +61,22 @@ it('records cancellation separately from verification, with its reviewer and rea
   expect(screen.getByText('Warehouse value unchanged.')).toBeInTheDocument();
   expect(screen.queryByText(/Verified and closed|Applied proposed/)).not.toBeInTheDocument();
 });
+
+it('explains deleted-warehouse closure and identifies its cancelled fields without showing internal reason codes', () => {
+  render(<ReviewActivity flags={flags} people={people} events={[event('WAREHOUSE_DELETED', {
+    reason: 'SOURCE_DELETED',
+    flags: [{ id: 'area-flag', fieldKey: 'totalSpaceSqft' }, { id: 'old-flag', fieldKey: 'legacyField' }],
+  })]} />);
+  expect(screen.getByText('Review closed after warehouse deletion')).toBeInTheDocument();
+  expect(screen.getByText(/Previous comments and responses are retained/)).toBeInTheDocument();
+  fireEvent.click(screen.getByText('Cancelled fields (2)'));
+  expect(screen.getByText('Current area label')).toBeVisible();
+  expect(screen.getByText('legacyField')).toBeVisible();
+  expect(screen.queryByText(/SOURCE_DELETED|Review updated/)).not.toBeInTheDocument();
+});
+
+it('renders a warehouse-deletion event without a field list', () => {
+  render(<ReviewActivity flags={flags} people={people} events={[event('WAREHOUSE_DELETED', { reason: 'SOURCE_DELETED' })]} />);
+  expect(screen.getByText('Review closed after warehouse deletion')).toBeInTheDocument();
+  expect(screen.queryByText(/Cancelled fields/)).not.toBeInTheDocument();
+});

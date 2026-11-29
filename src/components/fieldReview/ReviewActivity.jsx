@@ -4,6 +4,7 @@ const actions = {
   SUBMITTED: 'Response submitted',
   VERIFIED: 'Verified and closed',
   CANCELLED: 'Flag cancelled',
+  WAREHOUSE_DELETED: 'Review closed after warehouse deletion',
   RETURNED: 'Changes requested',
   REOPENED: 'Flag reopened',
   REASSIGNED: 'Assignee changed',
@@ -31,7 +32,16 @@ export default function ReviewActivity({
       <small>{event.actorName || event.actorEmail} · {new Date(event.createdAt).toLocaleString('en-IN')}</small>
       {payload.explanation && <p>{payload.explanation}</p>}
       {payload.comment && <p>{payload.comment}</p>}
-      {payload.reason && <p>Reason: {payload.reason}</p>}
+      {payload.reason && event.action !== 'WAREHOUSE_DELETED' && <p>Reason: {payload.reason}</p>}
+      {event.action === 'WAREHOUSE_DELETED' && <>
+        <p>The warehouse was deleted, so this review was closed. Previous comments and responses are retained.</p>
+        {!!payload.flags?.length && <details>
+          <summary>Cancelled fields ({payload.flags.length})</summary>
+          <ul>{payload.flags.map(flag => <li key={flag.id || flag.fieldKey}>
+            {flags.find(recorded => recorded.id === flag.id || recorded.fieldKey === flag.fieldKey)?.field?.label || flag.fieldKey}
+          </li>)}</ul>
+        </details>}
+      </>}
       {event.action === 'CANCELLED' && <p>Warehouse value unchanged.</p>}
       {payload.resolution === 'NO_CHANGE' && <p>No change needed</p>}
       {payload.choice && <p>{decisions[payload.choice]}{payload.changed === false ? ' · live value unchanged' : ''}</p>}
