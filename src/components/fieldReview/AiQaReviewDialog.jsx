@@ -4,7 +4,7 @@ import WarehouseDetailsModal from '../WarehouseDetailsModal';
 import ResponsiveModal from '../ResponsiveModal';
 import FieldReviewConfirmation from './FieldReviewConfirmation';
 import { aiQaService } from '../../services/aiQaService';
-import { initialReview, reviewPayload, snapshotWarehouse } from './aiQaReviewDraft';
+import { initialReview, reviewFieldValue, reviewPayload, snapshotWarehouse } from './aiQaReviewDraft';
 
 const reasons = [
   ['INCORRECT', 'Incorrect flag — false positive'],
@@ -91,7 +91,7 @@ export default function AiQaReviewDialog({
         expected_version: row.version
       });
       if (!alive.current) return false;
-      setRow({ ...updated, events: row.events || [] });
+      setRow({ ...updated, manual_fields: updated.manual_fields ?? row.manual_fields, events: row.events || [] });
       setDraft(null);
       setConflict(false);
       onSaved();
@@ -168,7 +168,10 @@ export default function AiQaReviewDialog({
   const policyChanged = row.execution_current === false || row.coverage.ai_status === 'POLICY_CHANGED';
   const incomplete = row.coverage.ai_status !== 'COMPLETED' || policyChanged;
   const live = config.handoff_mode === 'FIELD_REVIEW';
-  const fields = config.registry.filter((field) => Object.hasOwn(row.fields, field.key));
+  const fields = [
+    ...config.registry.filter((field) => Object.hasOwn(row.fields, field.key)),
+    ...(row.manual_fields || [])
+  ];
   const candidates = new Map(row.candidates.map((candidate) => [candidate.field_key, candidate]));
   const current = draft || initialReview(row);
   const selected = fields.filter((field) => current[field.key]?.selected);
@@ -294,6 +297,8 @@ export default function AiQaReviewDialog({
           </>
         );
       if (!checked) return null;
+      // Admin-only fields have no model checks to adjudicate as false negatives.
+      if (row.manual_fields?.some((context) => context.key === field.key)) return null;
       const passed = row.checks.filter(
         (check) => check.review_field_key === field.key && check.verdict === 'GOOD'
       );
@@ -502,10 +507,10 @@ export default function AiQaReviewDialog({
         open={confirm}
         fields={selected.map((field) => ({
           ...field,
-          value: row.fields[field.key],
+          value: reviewFieldValue(row, field.key),
           // The QA snapshot has no per-field editor identity. Do not substitute
           // today's warehouse editor or the QA runner for historical provenance.
-          lastEditedBy: null,
+          lastEditedBy: row.manual_fields?.find((context) => context.key === field.key)?.lastEditedBy || null,
           preserveRecordedUnits: true,
           comment: current[field.key].note,
           source: selection.origins[field.key]
