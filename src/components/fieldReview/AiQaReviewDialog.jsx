@@ -338,6 +338,16 @@ export default function AiQaReviewDialog({
       action={conflict && <Button onClick={reload}>Reload review</Button>}
     />
   );
+  const toolbar = !frozen && (
+    <div className="fr-create-toolbar">
+      <div>
+        <strong>{selected.length} fields selected</strong>
+        <p>AI suggestions are preselected. Adjust the ticks and comments before confirming.</p>
+      </div>
+      <div className="fr-row">{reviewButton}</div>
+      {alert}
+    </div>
+  );
   const banner = (
     <>
       <div className="fr-row">
@@ -370,16 +380,8 @@ export default function AiQaReviewDialog({
                     : 'Dismissed locally.'
           }
         />
-      ) : (
-        <div className="fr-create-toolbar">
-          <div>
-            <strong>{selected.length} fields selected</strong>
-            <p>AI suggestions are preselected. Adjust the ticks and comments before confirming.</p>
-          </div>
-          <div className="fr-row">{reviewButton}</div>
-        </div>
-      )}
-      {alert}
+      ) : null}
+      {frozen && alert}
       {row.handoff?.review_id && (
         <a href={'/field-reviews?review=' + row.handoff.review_id}>Open employee review</a>
       )}
@@ -419,6 +421,7 @@ export default function AiQaReviewDialog({
         enableFieldReview={false}
         snapshotOnly
         fieldReviewSelection={selection}
+        fieldReviewToolbar={toolbar}
         statusBanner={banner}
         footerActions={!frozen && reviewButton}
         supplementalContent={

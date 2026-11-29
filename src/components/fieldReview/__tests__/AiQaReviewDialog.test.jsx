@@ -4,8 +4,9 @@ import AiQaReviewDialog from '../AiQaReviewDialog';
 import { aiQaService } from '../../../services/aiQaService';
 vi.mock('../../../services/aiQaService', () => ({ aiQaService: { detail: vi.fn(), mutate: vi.fn() } }));
 vi.mock('../../WarehouseDetailsModal', () => ({
-  default: ({ statusBanner, fieldReviewSelection: selection }) => (
+  default: ({ statusBanner, fieldReviewToolbar, fieldReviewSelection: selection }) => (
     <section>
+      {fieldReviewToolbar}
       {statusBanner}
       {selection.fields.map((field) => (
         <div key={field.key}>

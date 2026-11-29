@@ -173,6 +173,7 @@ const WarehouseDetailsModal = ({
   enableFieldReview = true,
   statusBanner = null,  // optional banner rendered at the top (e.g. review provenance)
   fieldReviewSelection = null, // controlled selection for reviewing a saved snapshot
+  fieldReviewToolbar = null, // controlled review actions, sharing the manual flagging toolbar position
   snapshotOnly = false, // do not fetch live flags, media, contacts, proximity or visit notes
   supplementalContent = null,
 }) => {
@@ -401,7 +402,8 @@ const WarehouseDetailsModal = ({
     >
       <div style={{ color: 'var(--text-primary)' }}>
 
-        {creation.toolbar}
+        {/* Keep sticky review actions directly in the full-height details content. */}
+        {fieldReviewToolbar ?? creation.toolbar}
         {statusBanner && <div style={{ marginBottom: 16 }}>{statusBanner}</div>}
         {reviewHighlights.loading && <div className="fr-review-loading" role="status" aria-live="polite">
           <Spin size="small" aria-hidden="true" />
