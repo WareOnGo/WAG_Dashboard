@@ -188,11 +188,13 @@
   border-color: #ac8b38;
   background: rgba(245, 205, 102, .08);
 }
-html[data-ui="product"] .warehouse-details-modal .fr-selection--ai .ant-checkbox-checked .ant-checkbox-inner {
+html[data-ui="product"] .warehouse-details-modal .fr-selection--ai .ant-checkbox-checked .ant-checkbox-inner,
+html[data-ui="product"] .warehouse-details-modal .fr-selection--ai .ant-checkbox-wrapper:hover .ant-checkbox-checked .ant-checkbox-inner {
   background-color: #bb9af7;
   border-color: #bb9af7;
 }
-html[data-ui="product"] .warehouse-details-modal .fr-selection--human .ant-checkbox-checked .ant-checkbox-inner {
+html[data-ui="product"] .warehouse-details-modal .fr-selection--human .ant-checkbox-checked .ant-checkbox-inner,
+html[data-ui="product"] .warehouse-details-modal .fr-selection--human .ant-checkbox-wrapper:hover .ant-checkbox-checked .ant-checkbox-inner {
   background-color: #f5cd66;
   border-color: #f5cd66;
 }
