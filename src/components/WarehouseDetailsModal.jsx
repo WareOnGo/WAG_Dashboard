@@ -174,7 +174,8 @@ const WarehouseDetailsModal = ({
   statusBanner = null,  // optional banner rendered at the top (e.g. review provenance)
   fieldReviewSelection = null, // controlled selection for reviewing a saved snapshot
   fieldReviewToolbar = null, // controlled review actions, sharing the manual flagging toolbar position
-  snapshotOnly = false, // do not fetch live flags, media, contacts, proximity or visit notes
+  snapshotOnly = false, // preserve QA values; do not fetch live flags, media, proximity or visit notes
+  contactSource = snapshotOnly ? 'snapshot' : 'current', // contact access is independent of QA evidence display
   supplementalContent = null,
 }) => {
   const { user } = useContext(AuthContext) || {};
@@ -435,8 +436,18 @@ const WarehouseDetailsModal = ({
             {col(
               <Field fieldKey="contactNumber" label="Contact Number" mobile={m}>
                 <div style={valueBase(m)}>
-                  {snapshotOnly ? renderRaw(warehouse.contactNumber) : <RedactedPhone warehouseId={warehouse.id} contactNumber={warehouse.contactNumber} />}
+                  {contactSource === 'snapshot' ? renderRaw(warehouse.contactNumber) : (
+                    <>
+                      {/* Master WHIDs use the audited API; staged rows use their inline number. */}
+                      <RedactedPhone
+                        key={warehouse.id}
+                        warehouseId={warehouse.id}
+                        contactNumber={typeof warehouse.id === 'number' ? null : warehouse.contactNumber}
+                      />
+                    </>
+                  )}
                 </div>
+                {snapshotOnly && contactSource === 'current' && <p className="fr-help">Current contact number</p>}
               </Field>,
             true)}
             {col(<Field fieldKey="alt_phone_number" label="Alternate Phone Number" mobile={m}><TextValue mobile={m} value={warehouse.alt_phone_number} /></Field>, true)}

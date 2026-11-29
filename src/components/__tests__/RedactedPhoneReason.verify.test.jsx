@@ -67,4 +67,18 @@ describe('RedactedPhone reason gate', () => {
     expect(screen.queryByText('Reveal contact number')).not.toBeInTheDocument();
     expect(getContactNumber).not.toHaveBeenCalled();
   });
+
+  it.each([null, '   '])('keeps the reason prompt usable when the API returns an empty contact (%j)', async (contactNumber) => {
+    getContactNumber.mockResolvedValue({ contactNumber });
+    const user = userEvent.setup();
+    render(<RedactedPhone warehouseId={42} />);
+
+    await user.click(screen.getByRole('button', { name: /Show Number/i }));
+    await user.type(await screen.findByLabelText('Reason for revealing'), 'QA owner verification');
+    await user.click(screen.getByRole('button', { name: 'Reveal number' }));
+
+    expect(await screen.findByText('No contact number is recorded for this warehouse.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Reason for revealing')).toHaveValue('QA owner verification');
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  });
 });

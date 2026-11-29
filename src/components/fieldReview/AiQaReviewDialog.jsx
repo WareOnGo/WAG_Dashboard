@@ -420,6 +420,7 @@ export default function AiQaReviewDialog({
         onClose={close}
         enableFieldReview={false}
         snapshotOnly
+        contactSource={config.source === 'warehouse' && !unavailable ? 'current' : 'snapshot'}
         fieldReviewSelection={selection}
         fieldReviewToolbar={toolbar}
         statusBanner={banner}

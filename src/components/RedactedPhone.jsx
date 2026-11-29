@@ -69,6 +69,9 @@ const RedactedPhone = ({ warehouseId, contactNumber: inlineContactNumber = null,
   // catches them, stays open and shows them inline, so the typed reason isn't lost.
   const revealWithReason = useCallback(async (reason) => {
     const data = await warehouseService.getContactNumber(warehouseId, reason);
+    if (typeof data?.contactNumber !== 'string' || !data.contactNumber.trim()) {
+      throw new Error('No contact number is recorded for this warehouse.');
+    }
     setFetchedNumber(data.contactNumber);
     setRevealed(true);
     setAsking(false);
