@@ -24,6 +24,7 @@ const ResponsiveModal = ({
   visible = false,
   onClose,
   title,
+  toolbar,
   children,
   footer,
   width = 'auto',
@@ -273,6 +274,13 @@ const ResponsiveModal = ({
                 aria-label="Close modal"
               />
             )}
+          </div>
+        )}
+
+        {/* Keep persistent actions outside the padded, scrolling body. */}
+        {toolbar && (
+          <div className="responsive-modal__toolbar" style={{ flexShrink: 0 }}>
+            {toolbar}
           </div>
         )}
 

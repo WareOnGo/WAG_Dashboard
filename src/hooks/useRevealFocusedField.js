@@ -18,6 +18,7 @@ export function useRevealFocusedField(rootRef, active, viewport) {
     if (!active) return;
     let frame;
     let observedScroller;
+    let observedField;
     const reveal = () => {
       const field = document.activeElement;
       if (!rootRef.current?.contains(field) || !field.matches(editable)) return;
@@ -27,6 +28,12 @@ export function useRevealFocusedField(rootRef, active, viewport) {
         if (observedScroller) observer?.unobserve(observedScroller);
         observer?.observe(scroller);
         observedScroller = scroller;
+      }
+      // Auto-sized comments can grow after focus without resizing the body.
+      if (field !== observedField) {
+        if (observedField) observer?.unobserve(observedField);
+        observer?.observe(field);
+        observedField = field;
       }
       const rect = field.getBoundingClientRect();
       const area = scroller.getBoundingClientRect();

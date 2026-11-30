@@ -18,9 +18,13 @@ export default function useFieldReviewCreation({ warehouse, visible, onClose, en
   const [confirm, setConfirm] = useState(false),
     [error, setError] = useState('');
   const request = useRef(null);
+  const feedbackRef = useRef(null);
   const accessKey = fieldReviewAccessKey(auth?.user);
   const canCreate = enabled && canManageFieldReviews(auth?.user) && Number.isInteger(warehouse?.id);
   const eligibleAssignee = setup?.assignees?.some((person) => person.id === Number(assignee));
+  useEffect(() => {
+    if (error && !confirm) feedbackRef.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }, [error, confirm]);
   useEffect(() => {
     request.current = null;
     setSetup(null);
@@ -76,6 +80,8 @@ export default function useFieldReviewCreation({ warehouse, visible, onClose, en
     if (!selected.length) return;
     if (selected.some((k) => !comments[k]?.trim())) {
       setError('Add a comment to every selected field.');
+      // Repeated attempts must also reveal an existing error after scrolling.
+      feedbackRef.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
       return;
     }
     setError('');
@@ -114,27 +120,31 @@ export default function useFieldReviewCreation({ warehouse, visible, onClose, en
     <div className="fr-create-toolbar">
       {setup ? (
         <>
-          <div>
-            <strong>{selected.length} fields selected</strong>
-            <p>Select editable fields and explain what needs checking.</p>
-            {setup.existingReviewId && (
-              <a href={'/field-reviews?review=' + setup.existingReviewId}>Open the existing review</a>
-            )}
-          </div>
-          <div className="fr-row">
-            <Button onClick={cancel}>Cancel flagging</Button>
-            <Button type="primary" disabled={!selected.length} onClick={review}>
-              Review flags
-            </Button>
-          </div>
+          <Button onClick={cancel}>Cancel flagging</Button>
+          <Button type="primary" disabled={!selected.length} onClick={review}>
+            Review flags
+          </Button>
         </>
       ) : (
         <Button icon={<FlagOutlined aria-hidden="true" />} loading={loading} onClick={start}>
           Flag for review (beta)
         </Button>
       )}
-      {error && !confirm && <Alert type="error" message={error} showIcon />}
     </div>
+  ) : null;
+  const banner = canCreate ? (
+    <>
+      {setup && <div className="fr-create-help">
+        <strong>{selected.length} fields selected</strong>
+        <p>Select editable fields and explain what needs checking.</p>
+        {setup.existingReviewId && (
+          <a href={'/field-reviews?review=' + setup.existingReviewId}>Open the existing review</a>
+        )}
+      </div>}
+      {error && !confirm && <div ref={feedbackRef} className="fr-create-feedback">
+        <Alert type="error" message={error} showIcon />
+      </div>}
+    </>
   ) : null;
   // Keep the confirmation within this details session. Let Modal finish closing
   // so it restores keyboard focus, then remove its portal before the next use.
@@ -185,6 +195,7 @@ export default function useFieldReviewCreation({ warehouse, visible, onClose, en
     ) : null;
   return {
     toolbar,
+    banner,
     summary,
     onClose: canCreate ? close : onClose,
     selection:

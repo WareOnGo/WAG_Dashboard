@@ -71,6 +71,27 @@ describe('useRevealFocusedField', () => {
     expect(body.scrollTop).toBeGreaterThan(0);
   });
 
+  it('keeps an auto-growing comment visible after pasting without a viewport resize', () => {
+    const observed = new Set();
+    let resize;
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback) { resize = callback; }
+      observe(element) { observed.add(element); }
+      unobserve(element) { observed.delete(element); }
+      disconnect() { observed.clear(); }
+    });
+    const { body, notes } = setup();
+    let height = 36;
+    notes.getBoundingClientRect = () => bounds(450 - body.scrollTop, height);
+    act(() => notes.focus({ preventScroll: true }));
+    flush();
+    height = 120;
+    if (observed.has(notes)) act(() => resize([{ target: notes }]));
+    flush();
+    expect(notes.getBoundingClientRect().bottom).toBe(388);
+    expect(document.activeElement).toBe(notes);
+  });
+
   it('ignores outside fields, closed forms and pending work after unmount', () => {
     const { body, notes, rerender, unmount } = setup();
     act(() => screen.getByLabelText('Outside').focus());

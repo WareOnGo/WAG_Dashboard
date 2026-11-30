@@ -397,14 +397,13 @@ const WarehouseDetailsModal = ({
       visible={visible}
       onClose={creation.onClose}
       title={`Warehouse #${warehouse.id}`}
+      toolbar={fieldReviewToolbar ?? creation.toolbar}
       maxWidth="900px"
       className="warehouse-details-modal"
       footer={m ? actions : undefined}
     >
       <div style={{ color: 'var(--text-primary)' }}>
-
-        {/* Keep sticky review actions directly in the full-height details content. */}
-        {fieldReviewToolbar ?? creation.toolbar}
+        {creation.banner}
         {statusBanner && <div style={{ marginBottom: 16 }}>{statusBanner}</div>}
         {reviewHighlights.loading && <div className="fr-review-loading" role="status" aria-live="polite">
           <Spin size="small" aria-hidden="true" />

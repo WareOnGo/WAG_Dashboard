@@ -152,27 +152,23 @@
   overflow-x: auto;
 }
 .fr-create-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 3;
   background: var(--bg-secondary,#1a1b26);
-  border: 1px solid var(--border-color,#363d55);
-  border-radius: 7px;
-  padding: 12px;
-  margin: 0 0 16px;
+  border-bottom: 1px solid var(--border-color,#363d55);
+  padding: 8px 24px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
-.fr-create-toolbar p {
+.fr-create-help,
+.fr-create-feedback {
+  margin-bottom: 16px;
+}
+.fr-create-help p {
   font-size: 12px;
   color: var(--text-muted);
   margin: 4px 0;
-}
-.fr-create-toolbar .ant-alert {
-  width: 100%;
 }
 .fr-selection {
   margin-top: 8px;
@@ -586,7 +582,7 @@ html[data-ui="product"] .warehouse-details-modal .fr-selection--human .ant-check
     font-size: 23px;
   }
   .fr-create-toolbar {
-    position: static;
+    padding-inline: 16px;
   }
   .fr-tabs {
     gap: 20px;

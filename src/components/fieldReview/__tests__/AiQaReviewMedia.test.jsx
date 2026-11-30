@@ -56,7 +56,7 @@ it('reuses the whole-section checkbox, human styling, comments, gallery and ordi
   expect(screen.getByText('AI flagged').closest('.ant-tag')).toHaveClass('fr-origin-ai');
   expect(section.queryByText('Which check missed this?')).not.toBeInTheDocument();
   reviewFlags();
-  expect(toolbar().getByText('Add a comment to every selected field.')).toBeInTheDocument();
+  expect(screen.getByRole('alert')).toHaveTextContent('Add a comment to every selected field.');
   expect(screen.queryByRole('dialog', { name: 'Confirm flags for warehouse #3533' })).not.toBeInTheDocument();
   fireEvent.change(section.getByLabelText('Review comment for Media section'), { target: { value: 'Verify the photos and floor plan.' } });
   reviewFlags();

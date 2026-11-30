@@ -36,6 +36,11 @@ export default function AiQaReviewDialog({
   const [rejection, setRejection] = useState(null);
   const alive = useRef(false);
   const writing = useRef(false);
+  const feedbackRef = useRef(null);
+
+  useEffect(() => {
+    if (error && !confirm) feedbackRef.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }, [error, confirm]);
 
   useEffect(() => {
     alive.current = true;
@@ -199,14 +204,19 @@ export default function AiQaReviewDialog({
     });
   }
   function review() {
+    const reportError = (text) => {
+      setError(text);
+      // Repeated attempts must also reveal an existing error after scrolling.
+      feedbackRef.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    };
     if (duplicateFields.length) {
-      setError(
+      reportError(
         'Some selected fields already have an active review. Exclude duplicate AI flags or open the existing review.'
       );
       return;
     }
     if (selected.some((field) => !current[field.key].note?.trim())) {
-      setError('Add a comment to every selected field.');
+      reportError('Add a comment to every selected field.');
       return;
     }
     if (
@@ -215,7 +225,7 @@ export default function AiQaReviewDialog({
           !current[candidate.field_key].reason || !current[candidate.field_key].rejectionNote?.trim()
       )
     ) {
-      setError('Add a rejection reason and comment to every excluded AI flag.');
+      reportError('Add a rejection reason and comment to every excluded AI flag.');
       return;
     }
     setError('');
@@ -345,16 +355,16 @@ export default function AiQaReviewDialog({
   );
   const toolbar = !frozen && (
     <div className="fr-create-toolbar">
-      <div>
-        <strong>{selected.length} fields selected</strong>
-        <p>AI suggestions are preselected. Adjust the ticks and comments before confirming.</p>
-      </div>
-      <div className="fr-row">{reviewButton}</div>
-      {alert}
+      {reviewButton}
     </div>
   );
   const banner = (
     <>
+      {!frozen && <div className="fr-create-help">
+        <strong>{selected.length} fields selected</strong>
+        <p>AI suggestions are preselected. Adjust the ticks and comments before confirming.</p>
+      </div>}
+      {error && !confirm && <div ref={feedbackRef} className="fr-create-feedback">{alert}</div>}
       <div className="fr-row">
         <Tag color="purple">AI flags</Tag>
         {!live && <Tag>Local sandbox</Tag>}
@@ -386,7 +396,6 @@ export default function AiQaReviewDialog({
           }
         />
       ) : null}
-      {frozen && alert}
       {row.handoff?.review_id && (
         <a href={'/field-reviews?review=' + row.handoff.review_id}>Open employee review</a>
       )}
@@ -429,7 +438,6 @@ export default function AiQaReviewDialog({
         fieldReviewSelection={selection}
         fieldReviewToolbar={toolbar}
         statusBanner={banner}
-        footerActions={!frozen && reviewButton}
         supplementalContent={
           <details className="aiq-diagnostics">
             <summary>QA coverage & activity</summary>
