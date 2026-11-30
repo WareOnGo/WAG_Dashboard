@@ -39,6 +39,8 @@ async function write(method, path, body) {
 const root = '/field-reviews';
 const flagPath = (id, flag) => root + '/' + id + '/flags/' + flag;
 export const fieldReviewService = {
+  whatsappAlerts: signal => unwrap(apiClient.get(root + '/settings/whatsapp-alerts', { signal })),
+  setWhatsappAlerts: (enabled, signal) => unwrap(apiClient.patch(root + '/settings/whatsapp-alerts', { enabled }, { signal })),
   setup: id => unwrap(apiClient.get(root + '/setup/' + id)),
   reviewers: (params, signal) => unwrap(apiClient.get(root + '/reviewers', { params, signal })),
   list: (params, signal) => unwrap(apiClient.get(root, {

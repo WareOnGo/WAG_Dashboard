@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Spin } from 'antd';
 import { WarningOutlined } from '@ant-design/icons';
+import { takeReviewLink } from '../utils/reviewLoginRedirect';
 
 /**
  * OAuth Callback Handler Component
@@ -48,7 +49,7 @@ function AuthCallback() {
 
         // Redirect to dashboard on success
         setTimeout(() => {
-          navigate('/dashboard', { replace: true });
+          navigate(takeReviewLink(), { replace: true });
         }, 100);
       } catch (err) {
         console.error('Callback processing error:', err);

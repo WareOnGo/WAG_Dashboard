@@ -14,6 +14,7 @@ import WarehouseFilterBar, { AppliedWarehouseFilters } from './WarehouseFilterBa
 import FieldReviewDialog from './fieldReview/FieldReviewDialog';
 import AiQaStage from './fieldReview/AiQaStage';
 import ReviewAdminFilter from './fieldReview/ReviewAdminFilter';
+import QaWhatsAppAlerts from './fieldReview/QaWhatsAppAlerts';
 import { aiQaService } from '../services/aiQaService';
 import './fieldReview/fieldReview.css';
 const validId = value => /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(value || '') ? value : null;
@@ -172,7 +173,10 @@ function ReviewQueueContent({ user }) {
     if (isMobile) resultsRef.current?.scrollIntoView({ block: 'start' });
   };
   return <div className="fr-page fr-queue dashboard-page"><div className="fr-page-heading"><div><h1>{canReview ? 'Flag Review Queue' : 'Flagged for review'}</h1>
-  <p>{canReview ? 'Verify employee responses and manage field reviews.' : 'Warehouse fields assigned to you for review.'}</p></div><Tag icon={<FlagOutlined />}>{canReview ? 'Reviewer view' : 'Assigned to me'}</Tag></div>
+  <p>{canReview ? 'Verify employee responses and manage field reviews.' : 'Warehouse fields assigned to you for review.'}</p></div>
+  <div className="fr-heading-controls">{user?.isAdmin === true && <QaWhatsAppAlerts />}
+    <Tag icon={<FlagOutlined />}>{canReview ? 'Reviewer view' : 'Assigned to me'}</Tag>
+  </div></div>
   <Card className="fr-queue-panel dashboard-panel"><div className="fr-segments"><Segmented block={isMobile && !canReview} value={view} options={labels.map(([value, label]) => ({
           value,
           label: value === 'ai' ? label + (aiCount === null ? '' : ` (${aiCount})`) : (isMobile && !canReview ? value === 'current' ? 'Current' : 'Previous' : label) + (isAiView ? '' : ' (' + (result.counts[value] ?? 0) + ')')

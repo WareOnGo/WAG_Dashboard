@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Spin, Alert } from 'antd';
 import { HomeOutlined, LoadingOutlined } from '@ant-design/icons';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import { useViewport } from '../hooks';
+import { rememberReviewLink } from '../utils/reviewLoginRedirect';
 import './ProtectedRoute.css';
 
 /**
@@ -20,19 +21,24 @@ const ProtectedRoute = ({ children }) => {
   } = useAuth();
   const { isMobile } = useViewport();
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Attempt token refresh if authentication fails
   useEffect(() => {
+    let current = true;
     const handleAuthFailure = async () => {
       if (!isAuthenticated && !isLoading && !error) {
         try {
           const refreshed = await refreshToken();
-          if (!refreshed) {
+          if (current && !refreshed) {
+            rememberReviewLink(location.pathname, location.search);
             // Token refresh failed, redirect to sign-in
             console.log('Token refresh failed, redirecting to sign-in');
             navigate('/', { replace: true });
           }
         } catch (err) {
+          if (!current) return;
+          rememberReviewLink(location.pathname, location.search);
           console.error('Error during token refresh:', err);
           navigate('/', { replace: true });
         }
@@ -40,7 +46,8 @@ const ProtectedRoute = ({ children }) => {
     };
 
     handleAuthFailure();
-  }, [isAuthenticated, isLoading, error, refreshToken, navigate]);
+    return () => { current = false; };
+  }, [isAuthenticated, isLoading, error, refreshToken, navigate, location.pathname, location.search]);
 
   // Show loading state during authentication check
   if (isLoading) {
@@ -90,8 +97,7 @@ const ProtectedRoute = ({ children }) => {
 
   // Redirect to sign-in if not authenticated
   if (!isAuthenticated) {
-    // Redirect to home/sign-in page
-    navigate('/', { replace: true });
+    // The effect preserves review links before redirecting to sign-in.
     return null;
   }
 
