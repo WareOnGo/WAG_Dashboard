@@ -61,10 +61,6 @@
   width: min(100%, 440px);
   margin-bottom: 12px;
 }
-.aiq-stage .fr-queue-search .ant-select {
-  min-width: 240px;
-  height: var(--touch-target-min, 44px);
-}
 .aiq-stage,
 .aiq-modal {
   --aiq-purple: #bb9af7;
@@ -148,10 +144,6 @@
   }
   .aiq-stage .fr-queue-search {
     flex-wrap: wrap;
-  }
-  .aiq-stage .fr-queue-search .ant-select {
-    width: 100%;
-    height: var(--touch-target-recommended, 48px);
   }
   .aiq-stage .fr-queue-actions {
     justify-content: flex-start;

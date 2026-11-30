@@ -70,11 +70,12 @@ beforeEach(() => {
   warehouseService.getByIds.mockResolvedValue([{ id: 1 }, { id: 2 }]);
 });
 
-it('filters AI pages and counts by admin, preserves the stage, and clears search and admin together', async () => {
+it('filters pending AI reviews and opens history through stats while preserving admin and search filters', async () => {
   const initial = await aiQaService.list();
   aiQaService.list.mockClear().mockResolvedValue({ ...initial, total: 41 });
   renderStage();
   await screen.findByRole('heading', { name: 'Warehouse 1' });
+  expect(screen.queryByRole('combobox', { name: 'AI review status' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByTitle('2'));
   await waitFor(() => expect(aiQaService.list).toHaveBeenLastCalledWith('inbox', expect.any(AbortSignal), expect.objectContaining({ page: 2 })));
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Filter by admin or reviewer' }));
@@ -84,17 +85,26 @@ it('filters AI pages and counts by admin, preserves the stage, and clears search
   }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Search AI flags' }), { target: { value: 'Bhiwandi' } });
   await waitFor(() => expect(aiQaService.list).toHaveBeenLastCalledWith('inbox', expect.any(AbortSignal), expect.objectContaining({ search: 'Bhiwandi' })));
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'AI review status' }));
-  fireEvent.click(await screen.findByText('Dismissed', { selector: '.ant-select-item-option-content' }));
-  await waitFor(() => expect(aiQaService.list).toHaveBeenLastCalledWith('inbox', expect.any(AbortSignal), expect.objectContaining({ stage: 'DISMISSED', reviewerEmail: 'meera@wareongo.com' })));
-  expect(screen.getByText('Dismissed by', { exact: true })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Review stats' }));
+  const history = await screen.findByRole('dialog', { name: 'Review stats & history' });
+  fireEvent.click(within(history).getByRole('button', { name: 'View review history' }));
+  await waitFor(() => expect(aiQaService.list).toHaveBeenLastCalledWith('inbox', expect.any(AbortSignal), {
+    page: 1, limit: 20, stage: 'all', search: 'Bhiwandi', reviewerEmail: 'meera@wareongo.com'
+  }));
+  expect(screen.queryByRole('dialog', { name: 'Review stats & history' })).not.toBeInTheDocument();
+  expect(screen.getByText('All AI reviews', { exact: true })).toBeInTheDocument();
+  expect(screen.getByText('Admin / reviewer', { exact: true })).toBeInTheDocument();
   expect(aiQaService.reviewers).toHaveBeenCalledTimes(1);
   await waitFor(() => expect(aiQaService.summary).toHaveBeenLastCalledWith(expect.any(AbortSignal), { reviewerEmail: 'meera@wareongo.com' }));
   expect(screen.getByText('2 active filters')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Clear All Filters' }));
-  await waitFor(() => expect(aiQaService.list).toHaveBeenLastCalledWith('inbox', expect.any(AbortSignal), { page: 1, limit: 20, stage: 'DISMISSED', search: '' }));
+  await waitFor(() => expect(aiQaService.list).toHaveBeenLastCalledWith('inbox', expect.any(AbortSignal), { page: 1, limit: 20, stage: 'all', search: '' }));
   expect(screen.getByRole('textbox', { name: 'Search AI flags' })).toHaveValue('');
   expect(screen.queryByLabelText('Applied filters')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Back to pending reviews' }));
+  await waitFor(() => expect(aiQaService.list).toHaveBeenLastCalledWith('inbox', expect.any(AbortSignal), { page: 1, limit: 20, stage: 'AI_REVIEW', search: '' }));
+  expect(screen.getByText('Reviewed by', { exact: true })).toBeInTheDocument();
+  expect(screen.queryByText('All AI reviews', { exact: true })).not.toBeInTheDocument();
 });
 
 it('reopening the page resumes durable pending work without creating another batch', async () => {

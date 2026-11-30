@@ -407,7 +407,7 @@ for (const width of [1280, 390]) test.describe('field review at ' + width + 'px'
     await expect(cards).toHaveCount(2);
     await noOverflow(page);
   });
-  test('keeps the selected admin in AI flags and clears all AI filters without changing status', async ({ page }) => {
+  test('keeps the selected admin in AI history and returns to pending reviews without a status dropdown', async ({ page }) => {
     const admin = { id: 1, email: 'admin@wareongo.com', name: 'Meera Shah' };
     await server.service.create({ requestId: randomUUID(), warehouseId: 4821,
       fields: [{ key: 'ratePerSqft', comment: 'Confirm the rent.' }] }, admin);
@@ -436,15 +436,19 @@ for (const width of [1280, 390]) test.describe('field review at ' + width + 'px'
     await expect(cards.first()).toContainText('#4822');
     await expect(page.getByText('Reviewed by', { exact: true })).toBeVisible();
     await expect(page.locator('.fr-queue-review-filter .ant-select-selection-item')).toContainText('Meera Shah');
-    await page.getByRole('combobox', { name: 'AI review status' }).press('ArrowDown');
-    await page.getByTitle('Dismissed', { exact: true }).click();
-    await expect(page.getByText('Dismissed by', { exact: true })).toBeVisible();
-    await expect(cards).toHaveCount(1);
-    await expect(cards.first()).toContainText('#4823');
+    await expect(page.getByRole('combobox', { name: 'AI review status' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Review stats', exact: true }).click();
+    const history = page.getByRole('dialog', { name: 'Review stats & history' });
+    await history.getByRole('button', { name: 'View review history', exact: true }).click();
+    await expect(history).not.toBeVisible();
+    await expect(page.getByText('Admin / reviewer', { exact: true })).toBeVisible();
+    await expect(page.getByText('All AI reviews', { exact: true })).toBeVisible();
+    await expect(cards).toHaveCount(2);
+    await expect(cards.filter({ hasText: '#4823' })).toContainText('Dismissed');
     if (width < 768) {
-      const statusBox = await page.locator('.aiq-stage .fr-queue-search .ant-select-selector').boundingBox();
+      const searchBox = await page.getByRole('textbox', { name: 'Search AI flags' }).boundingBox();
       const actionsBox = await page.locator('.aiq-stage .fr-queue-actions').boundingBox();
-      expect(statusBox.y + statusBox.height + 8).toBeLessThanOrEqual(actionsBox.y);
+      expect(searchBox.y + searchBox.height + 8).toBeLessThanOrEqual(actionsBox.y);
     }
     await noOverflow(page);
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -454,8 +458,12 @@ for (const width of [1280, 390]) test.describe('field review at ' + width + 'px'
     await page.getByRole('button', { name: 'Clear All Filters', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Search AI flags' })).toHaveValue('');
     await expect(page.getByLabel('Applied filters')).toHaveCount(0);
-    await expect(page.getByText('Dismissed by', { exact: true })).toBeVisible();
+    await expect(page.getByText('Admin / reviewer', { exact: true })).toBeVisible();
+    await expect(cards).toHaveCount(2);
+    await page.getByRole('button', { name: 'Back to pending reviews', exact: true }).click();
+    await expect(page.getByText('Reviewed by', { exact: true })).toBeVisible();
     await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toContainText('#4822');
     expect(suggestionRequests).toBe(1);
     await noOverflow(page);
   });

@@ -8,7 +8,7 @@ import CardView from '../CardView';
 import ListingPagination from '../ListingPagination';
 import { useViewport } from '../../hooks/useViewport';
 import { snapshotWarehouse } from './aiQaReviewDraft';
-import { AI_QA_STAGES, aiQaStage } from './aiQaStages';
+import { aiQaStage } from './aiQaStages';
 import AiQaReviewDialog from './AiQaReviewDialog';
 import ReviewAdminFilter from './ReviewAdminFilter';
 import './aiQa.css';
@@ -27,7 +27,7 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
   const [revision, setRevision] = useState(0),
     [whid, setWhid] = useState(null),
     [search, setSearch] = useState(''),
-    [status, setStatus] = useState('AI_REVIEW');
+    [showHistory, setShowHistory] = useState(false);
   const [batchOpen, setBatchOpen] = useState(false),
     [ids, setIds] = useState(''),
     [job, setJob] = useState(null),
@@ -94,7 +94,7 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
     setLoading(true);
     setError('');
     aiQaService
-      .list(runId, controller.signal, { page, limit: pageSize, stage: status, search: searchTerm, ...(reviewerEmail ? { reviewerEmail } : {}) })
+      .list(runId, controller.signal, { page, limit: pageSize, stage: showHistory ? 'all' : 'AI_REVIEW', search: searchTerm, ...(reviewerEmail ? { reviewerEmail } : {}) })
       .then(async (result) => {
         if (controller.signal.aborted) return;
         // Use the same bounded warehouse read as the dashboard/PPT picker so
@@ -142,7 +142,7 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [runId, revision, onCountChange, page, pageSize, status, searchTerm, reviewerEmail]);
+  }, [runId, revision, onCountChange, page, pageSize, showHistory, searchTerm, reviewerEmail]);
   const jobId = job?.id;
   useEffect(() => {
     if (!jobId || jobError) return;
@@ -159,7 +159,7 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
           setRunId('inbox');
           setPage(1);
           setJob(saved.find((run) => run.status === 'RUNNING') || null);
-          setStatus('AI_REVIEW');
+          setShowHistory(false);
           refresh();
         } else if (result.status === 'FAILED') {
           setJob(null);
@@ -217,8 +217,7 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
     }
   }
   const run = runs.find((r) => r.id === runId);
-  const adminLabel = ['ASSIGNED', 'ASSIGNED_LOCAL'].includes(status) ? 'Approved by'
-    : status === 'DISMISSED' ? 'Dismissed by' : status === 'all' ? 'Admin / reviewer' : 'Reviewed by';
+  const adminLabel = showHistory ? 'Admin / reviewer' : 'Reviewed by';
   const activeFilterCount = Number(!!search) + Number(!!reviewerEmail) + Number(!!runId && runId !== 'inbox');
   const clearAllFilters = () => {
     setSearch('');
@@ -337,15 +336,6 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
             onChange={(e) => setSearch(e.target.value)}
             allowClear
           />
-          <Select
-            aria-label="AI review status"
-            value={status}
-            onChange={(value) => {
-              setStatus(value);
-              setPage(1);
-            }}
-            options={[...AI_QA_STAGES, { value: 'all', label: 'All stages' }]}
-          />
         </div>
         <div className="fr-queue-actions">
           <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading}>
@@ -373,9 +363,15 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
         </div>}
       </div>
       {reviewersError && <Alert role="alert" type="error" showIcon message={`Admin suggestions unavailable: ${reviewersError}`} action={<Button onClick={refresh}>Retry suggestions</Button>} />}
-      {reviewerEmail && <p className="fr-help">{['ASSIGNED', 'ASSIGNED_LOCAL', 'DISMISSED', 'STALE'].includes(status)
-        ? 'Showing outcomes confirmed by this admin.'
-        : 'Showing reviews with saved review actions by this admin. Automated flags have no admin until someone reviews them.'}</p>}
+      {reviewerEmail && <p className="fr-help">Showing reviews with saved review actions by this admin. Automated flags have no admin until someone reviews them.</p>}
+      {showHistory && (
+        <div className="fr-row">
+          <Tag>All AI reviews</Tag>
+          <Button type="link" onClick={() => { setShowHistory(false); setPage(1); }}>
+            Back to pending reviews
+          </Button>
+        </div>
+      )}
       {runId && runId !== 'inbox' && (
         <Tag
           closable
@@ -403,7 +399,7 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
       <div className="fr-queue-results dashboard-card-results" ref={resultsRef}>
         {!error &&
           (!loading && !rows.length ? (
-            <Empty description={activeFilterCount ? 'No AI reviews match these filters.' : 'No PEB warehouses in this AI review stage.'} />
+            <Empty description={activeFilterCount ? 'No AI reviews match these filters.' : showHistory ? 'No PEB evaluations in this review history.' : 'No PEB warehouses awaiting AI review.'} />
           ) : (
             <CardView
               warehouses={cardRows}
@@ -455,8 +451,13 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
             }))}
           />
           <p className="fr-help">
-            Field decisions in the current view. Use All stages to include completed reviews.
+            Field decisions in the current view.
           </p>
+          {!showHistory && (
+            <Button disabled={!runId} onClick={() => { setShowHistory(true); setPage(1); setDetailsOpen(false); }}>
+              View review history
+            </Button>
+          )}
           <div className="aiq-metrics">
             {[
               ['Awaiting decision', metrics.pending],
