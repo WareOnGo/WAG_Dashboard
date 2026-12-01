@@ -1,5 +1,5 @@
 import { pptFormErrors } from '../utils/pptFormValidation';
-import { HANDOVER_FIELDS, pptFieldRequired, pptFormSnapshot, sameFormAnswer } from '../utils/pptFormPolicy';
+import { HANDOVER_FIELDS, BTS_OPTIONAL_FIELDS, isBtsWarehouse, pptFieldRequired, pptFormSnapshot, sameFormAnswer } from '../utils/pptFormPolicy';
 import { TextInput, TextAreaInput, SelectInput, MultiSelectInput, ComboBox, DateInput, ToggleSwitch, OfferedAreaInput, HandoverInput } from './WarehouseFormControls';
 import { inputBase } from '../utils/warehouseFormStyles';
 import { ZONES, POLLUTION_ZONES, BROKER_OPTIONS, STATUS_OPTIONS, OWNER_TYPES, OWNER_WARMTH_OPTIONS, INDIA_STATE_CITIES, INDIA_STATES, LISTING_TYPES, YES_NO } from '../utils/warehouseFormOptions';
@@ -364,7 +364,13 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
     if (field === 'contactNumber') setContactTouched(true);
     if (field === 'zone') setZoneTouched(true);
     // Clear error on change
-    if (errors[field]) setErrors(prev => ({ ...prev, [field]: null }));
+    if (field === 'warehouseType') {
+      const nextErrors = pptFormErrors({ ...values, warehouseType: val }, formBaseline || initialData);
+      setErrors(prev => ({ ...prev, warehouseType: null,
+        ...Object.fromEntries([...BTS_OPTIONAL_FIELDS, 'land_parcel_size']
+          .filter(key => prev[key]).map(key => [key, nextErrors[key] || null])),
+      }));
+    } else if (errors[field]) setErrors(prev => ({ ...prev, [field]: null }));
   };
 
   const setStateField = (val) => {
@@ -379,7 +385,7 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
     setErrors(prev => ({ ...prev, state: null, city: null }));
   };
 
-  const pptRequired = key => pptFieldRequired(formBaseline || initialData, key);
+  const pptRequired = key => pptFieldRequired(formBaseline || initialData, key, values);
 
   const buildAvailabilityPayload = () => {
     const data = {
@@ -432,9 +438,9 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
       }
       const spaces = (values.totalSpaceSqft || []).filter(v => v != null && v > 0);
       if (spaces.length === 0) e.totalSpaceSqft = 'At least one space value is required';
-      if (!values.ratePerSqft && values.ratePerSqft !== 0) e.ratePerSqft = 'Rate per sq ft is required';
+      if (pptRequired('ratePerSqft') && !values.ratePerSqft && values.ratePerSqft !== 0) e.ratePerSqft = 'Rate per sq ft is required';
       if (!isEditing && !values.uploadedBy?.trim()) e.uploadedBy = 'Sign in before creating a warehouse';
-      if (!values.compliances) e.compliances = 'Compliance info is required';
+      if (pptRequired('compliances') && !values.compliances) e.compliances = 'Compliance info is required';
 
       if (values.chargeableArea !== '' && values.chargeableArea != null) {
         const n = Number(values.chargeableArea);
@@ -530,7 +536,7 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
         clearHeightFt: submissionValues.clearHeightFt ? String(submissionValues.clearHeightFt) : null,
         compliances: submissionValues.compliances,
         otherSpecifications: submissionValues.otherSpecifications || null,
-        ratePerSqft: submissionValues.ratePerSqft === '' || submissionValues.ratePerSqft == null ? null : String(submissionValues.ratePerSqft),
+        ratePerSqft: submissionValues.ratePerSqft === '' || submissionValues.ratePerSqft == null ? '' : String(submissionValues.ratePerSqft),
         ...(submissionValues.uploadedBy ? { uploadedBy: submissionValues.uploadedBy } : {}),
         visibility: Boolean(submissionValues.visibility),
         isBroker: submissionValues.isBroker || null,
@@ -850,7 +856,7 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
               />
             </Field>
 
-            <Field label="Google Location URL" required={needsLocation} error={location.message || errors.googleLocation}>
+            <Field label="Google Location URL" required={isBtsWarehouse(values) || needsLocation} error={location.message || errors.googleLocation}>
               <TextInput mobile={m} value={values.googleLocation} onChange={set('googleLocation')} placeholder="Google Maps URL" type="url" data-field="googleLocation" />
             </Field>
             {refreshLocation && location.status === 'pending' && <p role="status">Refreshing location coordinates…</p>}
@@ -905,7 +911,7 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
                 <MeasurementField field="approachRoadWidth" value={values.approachRoadWidth} onChange={set('approachRoadWidth')} error={errors.approachRoadWidth} />,
                 true)}
               {col(
-                <Field label="Land Type" required={needsLandType} error={errors.landType}>
+                <Field label="Land Type" required={isBtsWarehouse(values) || needsLandType} error={errors.landType}>
                   <SelectInput mobile={m} value={values.landType} onChange={set('landType')} placeholder="Select land type" options={LAND_TYPES} data-field="landType" />
                 </Field>,
                 true)}
@@ -988,7 +994,7 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
 
             {row(<>
               {col(
-                <MeasurementField field="land_parcel_size" value={values.land_parcel_size} onChange={set('land_parcel_size')} error={errors.land_parcel_size} />,
+                <MeasurementField required={pptRequired('land_parcel_size')} field="land_parcel_size" value={values.land_parcel_size} onChange={set('land_parcel_size')} error={errors.land_parcel_size} />,
                 true)}
               {col(
                 <MeasurementField field="builtup_area" value={values.builtup_area} onChange={set('builtup_area')} error={errors.builtup_area} />,
@@ -1154,7 +1160,7 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
 
           {/* ── Compliances ─────────────────────────────────────── */}
           <Section title="Compliances">
-            <Field label="Compliances" required error={errors.compliances} tooltip="Please only mention conversion-related and Fire NOC-related status.">
+            <Field label="Compliances" required={pptRequired('compliances')} error={errors.compliances} tooltip="Please only mention conversion-related and Fire NOC-related status.">
               <TextAreaInput mobile={m} value={values.compliances} onChange={set('compliances')} placeholder="Compliance details" rows={m ? 3 : 2} />
             </Field>
 
@@ -1201,7 +1207,7 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
           <Section title="Commercials">
             {row(<>
               {col(
-                <Field label="Rate per sq ft" required error={errors.ratePerSqft}>
+                <Field label="Rate per sq ft" required={pptRequired('ratePerSqft')} error={errors.ratePerSqft}>
                   <TextInput mobile={m} value={values.ratePerSqft} onChange={set('ratePerSqft')} placeholder="Rate per sq ft" data-field="ratePerSqft" />
                 </Field>,
                 true)}

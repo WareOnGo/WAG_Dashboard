@@ -14,10 +14,17 @@ test.beforeEach(async ({ page, hasTouch }) => {
   await server.settings.setAutoApprove(false);
   await page.route('**/*', route => new URL(route.request().url()).origin === server.url ? route.continue() : route.abort());
   page.formErrors = [];
+  page.locationRequests = [];
+  page.expectedLocationRequests = [];
   page.on('pageerror', error => page.formErrors.push(error.message));
-  page.on('request', request => { if (request.url().includes('/resolve-location')) page.formErrors.push('Unexpected Maps verification request'); });
+  page.on('request', request => {
+    if (request.url().includes('/resolve-location')) page.locationRequests.push(request.postDataJSON()?.googleLocation);
+  });
 });
-test.afterEach(async ({ page }) => { expect(page.formErrors).toEqual([]); });
+test.afterEach(async ({ page }) => {
+  expect(page.formErrors).toEqual([]);
+  expect(page.locationRequests).toEqual(page.expectedLocationRequests);
+});
 async function create(page, address) {
   await page.goto(server.url);
   await data(page, 'listing_type').selectOption('Rent');
@@ -67,6 +74,38 @@ test('an older open dashboard cannot create an incomplete new warehouse', async 
 for (const width of [320, 390, 1280]) {
   test.describe(`dashboard at ${width}px`, () => {
     test.use({ viewport: { width, height: 850 }, isMobile: width < 768, hasTouch: width < 768 });
+    test('BTS saves without building answers, approves, and restores requirements when its type changes', async ({ page, request }) => {
+      await create(page, `BTS dashboard ${width}`);
+      await data(page, 'warehouseType').selectOption('BTS');
+      await field(page, 'Compliances').fill('');
+      await data(page, 'ratePerSqft').fill('');
+      await data(page, 'land_parcel_size').fill('2');
+      await page.getByLabel('Handover mode').selectOption('Variable');
+      await page.getByLabel('Handover lead time').fill('9');
+      await page.getByLabel('Handover unit').selectOption('Months');
+      await noOverflow(page);
+      await press(page, page.getByRole('button', { name: 'Create Warehouse', exact: true }));
+      await expect(page.getByTestId('receipt')).toBeVisible();
+      const created = await receipt(page);
+      const expected = { warehouseType: 'BTS', land_parcel_size: '2 acres', ratePerSqft: '', compliances: '', clearHeightFt: null,
+        handoverType: 'VARIABLE', handoverLeadValue: 9, handoverLeadUnit: 'MONTHS' };
+      expect(await server.prisma.stagedWarehouse.findUnique({ where: { id: created.submissionId } })).toMatchObject(expected);
+      const approved = await request.post(`${server.url}/api/staging/${created.submissionId}/approve`);
+      expect(approved.status(), await approved.text()).toBe(201);
+      const master = await approved.json();
+      await page.goto(`${server.url}/?id=${master.id}`);
+      await expect(data(page, 'clearHeightFt')).toHaveValue('');
+      await data(page, 'warehouseType').selectOption('PEB');
+      await press(page, page.getByRole('button', { name: 'Update Warehouse', exact: true }));
+      await expect(data(page, 'clearHeightFt')).toHaveAttribute('aria-invalid', 'true');
+      await data(page, 'warehouseType').selectOption('BTS');
+      await expect(data(page, 'clearHeightFt')).toHaveAttribute('aria-invalid', 'false');
+      await data(page, 'land_parcel_size').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: test.info().outputPath(`bts-dashboard-${width}.png`) });
+      await press(page, page.getByRole('button', { name: 'Update Warehouse', exact: true }));
+      await expect(page.getByTestId('receipt')).toBeVisible();
+      expect(await server.prisma.warehouse.findUnique({ where: { id: master.id } })).toMatchObject(expected);
+    });
     test('rejection stays above successive submission forms and supports cancel and retry', async ({ page }) => {
       const submissions = [];
       for (const index of [1, 2]) submissions.push(await server.prisma.stagedWarehouse.create({ data: {
@@ -207,14 +246,18 @@ for (const width of [320, 390, 1280]) {
       await data(page, 'powerKva').fill('75');
       await field(page, 'Power unit').selectOption('HP');
       await data(page, 'clearHeightFt').fill('51');
-      await data(page, 'googleLocation').fill('https://maps.app.goo.gl/changed-preview-link');
+      const updatedLocation = 'https://www.google.com/maps?q=12,77';
+      page.expectedLocationRequests.push(updatedLocation);
+      await data(page, 'googleLocation').fill(updatedLocation);
+      await expect(page.getByText('Coordinates and alternative link refreshed.')).toBeVisible();
       await noOverflow(page);
       await page.getByRole('button', { name: /(?:^| )Accept$/ }).click();
       await page.getByRole('button', { name: 'Approve', exact: true }).click();
       await expect.poll(async () => (await server.prisma.stagedWarehouse.findUnique({ where: { id: stagedId } })).reviewStatus).toBe('APPROVED');
       const published = await server.prisma.stagedWarehouse.findUnique({ where: { id: stagedId } });
       const stored = await server.prisma.warehouse.findUnique({ where: { id: published.warehouseId }, include: { WarehouseData: true } });
-      expect({ ...stored, ...stored.WarehouseData }).toMatchObject({ ...expected, powerKva: '75 HP', floorStrengthPerSqm: '6 tonnes/sq m', clearHeightFt: '51 metres', latitude: null });
+      expect({ ...stored, ...stored.WarehouseData }).toMatchObject({ ...expected, powerKva: '75 HP', floorStrengthPerSqm: '6 tonnes/sq m', clearHeightFt: '51 metres',
+        googleLocation: updatedLocation, latitude: 12, longitude: 77 });
       await page.goto(`${server.url}/?id=${stored.id}`);
       await expect(data(page, 'clearHeightFt')).toHaveValue('51');
       await expect(data(page, 'plinthHeightFt')).toHaveValue('0');
@@ -232,7 +275,8 @@ for (const width of [320, 390, 1280]) {
       await page.getByRole('button', { name: 'Update Warehouse', exact: true }).click();
       await expect(page.getByTestId('receipt')).toBeVisible();
       const edited = await server.prisma.warehouse.findUnique({ where: { id: stored.id }, include: { WarehouseData: true } });
-      expect({ ...edited, ...edited.WarehouseData }).toMatchObject({ ...expected, clearHeightFt: '51 metres', latitude: null, address: `${address} edited` });
+      expect({ ...edited, ...edited.WarehouseData }).toMatchObject({ ...expected, clearHeightFt: '51 metres',
+        googleLocation: updatedLocation, latitude: 12, longitude: 77, address: `${address} edited` });
       await page.goto(`${server.url}/?id=${stored.id}`);
       await expect(powerOption).toBeChecked();
       await expect(data(page, 'powerKva')).toBeDisabled();

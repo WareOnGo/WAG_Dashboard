@@ -14,7 +14,9 @@ Scout and dashboard forms capture magnitudes separately from units, then save th
 
 ## Required answers
 
-The UI and API always require the PPT v3 answers on new dashboard and Scout submissions, including Land Type and Google Location. Existing blank fields may stay blank; saved answers cannot be cleared. Google pin verification and submission-time geocoding are deferred, so saving does not depend on Google availability.
+The UI and API require the PPT v3 answers on new dashboard and Scout submissions, including Land Type and Google Location. Outside BTS, existing blank fields may stay blank; saved answers cannot be cleared. New submissions defer Google pin verification. Editing an existing Maps URL refreshes its coordinates before saving and requires a resolvable link; unchanged URLs do not trigger a lookup.
+
+Selecting BTS makes Rate per sq ft, Compliances and the building specifications optional: clear/plinth height, dock count, canopy, flooring, floor strength, ventilation, power, washrooms, Fire NOC and fire safety measures. Their required markers and blank-value errors update immediately, while supplied values still validate. Land Parcel Size becomes mandatory; site/contact details, Offered Area and complete Handover remain required. Changing type preserves all values, and switching a saved BTS to another type rechecks its required specifications. Scout Employee ID and dashboard authenticated attribution retain their existing behavior.
 
 Release the backend with both frontends; there is no environment switch to enable. Older clients cannot create incomplete records and must reload to supply the original-answer snapshot on edits. Let users finish or copy unfinished entries before refreshing: dashboard edits are not persisted across reloads. See the backend's `docs/form-rollout.md` for the complete required-field and conflict-handling contract.
 
