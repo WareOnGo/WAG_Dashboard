@@ -4,6 +4,12 @@ import { mockWarehouses, mockWarehouse, mockApiErrors } from './mockData';
 const API_BASE_URL = 'http://localhost:3001/api';
 
 export const handlers = [
+  http.post(`${API_BASE_URL}/warehouses/resolve-location`, async ({ request }) => {
+    const { googleLocation } = await request.json();
+    const match = googleLocation.match(/[?&]q=(-?[\d.]+),(-?[\d.]+)/);
+    return match ? HttpResponse.json({ latitude: Number(match[1]), longitude: Number(match[2]) })
+      : HttpResponse.json({ message: 'Unresolvable test link' }, { status: 422 });
+  }),
   http.get('*/api/field-reviews/summaries', () => HttpResponse.json({ success: true, data: [] })),
   // Match the list envelope, including full-data consumers that use all=true.
   http.get(`${API_BASE_URL}/warehouses`, ({ request }) => {

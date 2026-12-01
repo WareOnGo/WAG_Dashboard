@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test/testUtils';
 import { mockWarehouse } from '../../test/mockData';
 import WarehouseForm from '../WarehouseForm';
+import { apiClient } from '../../services/apiClient';
 
 vi.mock('../VisitNotes', () => ({ default: () => <div>Visit notes</div> }));
 const original = { ...mockWarehouse, listing_type: 'Rent', warehouseType: 'PEB',
@@ -25,6 +26,10 @@ const field = label => {
 };
 const change = (label, value) => fireEvent.change(field(label), { target: { value } });
 const submit = () => act(async () => fireEvent.click(screen.getByText('Update Warehouse').closest('button')));
+// Poll the preview status directly instead of traversing every country option
+// while the debounced lookup and form render complete under coverage.
+const waitForLocation = () => waitFor(() => expect(document.querySelector('p[role="status"]'))
+  .toHaveTextContent('Coordinates and alternative link refreshed.'), { timeout: 5000 });
 beforeEach(() => {
   vi.restoreAllMocks();
 });
@@ -184,20 +189,25 @@ describe('structured dashboard fields', () => {
     await submit();
     expect(onSubmit).not.toHaveBeenCalled();
     change('Google Location URL', 'https://www.google.com/maps?q=0,77');
+    await screen.findByText('Coordinates and alternative link refreshed.');
     await submit();
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ googleLocation: 'https://www.google.com/maps?q=0,77' }));
   });
 
-  it('saves short Maps links without pin verification and preserves existing coordinates', async () => {
+  it('refreshes the pin and alternative link before saving a changed short Maps link', async () => {
+    vi.spyOn(apiClient, 'post').mockResolvedValue({ latitude: 12, longitude: 78 });
     const { onSubmit } = open({ initialData: { ...original,
       WarehouseData: { landType: 'Warehouse CLU', latitude: 0, longitude: 77 } } });
     const googleLocation = 'https://maps.app.goo.gl/ttMpsPTNwLcrdHas5';
     change('Google Location URL', googleLocation);
-    expect(screen.queryByText('Location verified')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Retry location check' })).not.toBeInTheDocument();
+    expect(field('Latitude')).toHaveValue('');
+    expect(field('Longitude')).toHaveValue('');
+    expect(field('Alternative Maps Link')).toHaveValue('');
+    await screen.findByText('Coordinates and alternative link refreshed.');
+    expect(field('Alternative Maps Link')).toHaveValue('https://www.google.com/maps/search/?api=1&query=12,78');
     await submit();
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ googleLocation,
-      warehouseData: expect.objectContaining({ latitude: 0, longitude: 77 }) }));
+      warehouseData: expect.objectContaining({ latitude: 12, longitude: 78 }) }));
   });
 
   it('exposes validation to review actions without forcing errors during rejection', async () => {
@@ -217,13 +227,70 @@ describe('structured dashboard fields', () => {
   });
 });
 
-it('allows review approval with an unchecked short Maps link', () => {
+it('waits for the refreshed pin before allowing review approval', async () => {
+  vi.spyOn(apiClient, 'post').mockResolvedValue({ latitude: 12, longitude: 78 });
   const approve = vi.fn();
   open({ reviewActions: ({ validate, getPayload }) => <button type="button"
     onClick={() => { if (validate()) approve(getPayload()); }}>Test accept</button> });
   change('Google Location URL', 'https://maps.app.goo.gl/ttMpsPTNwLcrdHas5');
   fireEvent.click(screen.getByText('Test accept'));
+  expect(approve).not.toHaveBeenCalled();
+  await waitForLocation();
+  fireEvent.click(screen.getByText('Test accept'));
   expect(approve).toHaveBeenCalledWith(expect.objectContaining({ googleLocation: 'https://maps.app.goo.gl/ttMpsPTNwLcrdHas5' }));
+});
+
+it('keeps the old pin cleared on failure and lets the user retry', async () => {
+  const resolve = vi.spyOn(apiClient, 'post').mockRejectedValueOnce({ response: { data: { message: 'Maps temporarily unavailable' } } })
+    .mockResolvedValue({ latitude: 13, longitude: 78 });
+  const { onSubmit } = open({ initialData: { ...original, WarehouseData: { latitude: 12, longitude: 77, landType: 'Warehouse CLU' } } });
+  change('Google Location URL', 'https://maps.app.goo.gl/retry');
+  fireEvent.click(screen.getByText('Update Warehouse').closest('button'));
+  expect(onSubmit).not.toHaveBeenCalled();
+  await waitFor(() => expect(field('Google Location URL')).toHaveAccessibleDescription('Maps temporarily unavailable'),
+    { timeout: 5000 });
+  fireEvent.click(screen.getByText('Retry location check'));
+  await submit();
+  expect(onSubmit).not.toHaveBeenCalled();
+  expect(field('Alternative Maps Link')).toHaveValue('');
+  await waitForLocation();
+  expect(resolve).toHaveBeenCalledTimes(2);
+  await submit();
+  expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ warehouseData: expect.objectContaining({ latitude: 13, longitude: 78 }) }));
+});
+
+it('restores the saved coordinates when a Maps URL edit is reverted', async () => {
+  const resolve = vi.spyOn(apiClient, 'post');
+  open({ initialData: { ...original, googleLocation: 'https://www.google.com/maps?q=12,77',
+    WarehouseData: { latitude: 12, longitude: 77, landType: 'Warehouse CLU' } } });
+  change('Google Location URL', 'https://www.google.com/maps?q=13,78');
+  expect(field('Alternative Maps Link')).toHaveValue('');
+  change('Google Location URL', 'https://www.google.com/maps?q=12,77');
+  expect(field('Latitude')).toHaveValue('12');
+  expect(field('Alternative Maps Link')).toHaveValue('https://www.google.com/maps/search/?api=1&query=12,77');
+  expect(resolve).not.toHaveBeenCalled();
+});
+it('omits untouched coordinates and includes their original values for concurrency checks', async () => {
+  const { onSubmit } = open({ initialData: { ...original, googleLocation: 'https://www.google.com/maps?q=12,77',
+    WarehouseData: { latitude: 12, longitude: 77, landType: 'Warehouse CLU' } } });
+  change('Address', 'An unrelated edit');
+  await submit();
+  expect(onSubmit).toHaveBeenCalled();
+  const payload = onSubmit.mock.calls[0][0];
+  expect(payload.expectedFormValues).toMatchObject({ latitude: 12, longitude: 77 });
+  expect(payload.warehouseData).not.toHaveProperty('latitude');
+  expect(payload.warehouseData).not.toHaveProperty('longitude');
+});
+it('sends only an intentionally edited coordinate with the original pair', async () => {
+  const { onSubmit } = open({ initialData: { ...original, googleLocation: 'https://www.google.com/maps?q=12,77',
+    WarehouseData: { latitude: 12, longitude: 77, landType: 'Warehouse CLU' } } });
+  change('Latitude', '13');
+  await submit();
+  expect(onSubmit).toHaveBeenCalled();
+  const payload = onSubmit.mock.calls[0][0];
+  expect(payload.expectedFormValues).toMatchObject({ latitude: 12, longitude: 77 });
+  expect(payload.warehouseData.latitude).toBe('13');
+  expect(payload.warehouseData).not.toHaveProperty('longitude');
 });
 it('keeps missing primary contact validation when editing older records', async () => {
   const { onSubmit } = open({ initialData: { ...original, contactNumber: '' } });

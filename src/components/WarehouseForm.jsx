@@ -22,6 +22,7 @@ import './ResponsiveModal.css';
 import './WarehouseForm.css';
 import { clearErrors } from '../utils/errorHandler';
 import { useViewport } from '../hooks/useViewport';
+import { useMapsLocation } from '../hooks/useMapsLocation';
 import { getMediaFromWarehouse } from '../utils/mediaUtils';
 import { buildCoordMapsLink, COORD_MAPS_LINK_TOOLTIP } from '../utils/mapsLink';
 import { deriveZone } from '../utils/deriveZone';
@@ -304,7 +305,8 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
   const [zoneTouched, setZoneTouched] = useState(false);
   useEffect(() => {
     if (visible) {
-      setValues(hydrateValues({ ...toFormValues(initialData),
+      const initialValues = toFormValues(initialData);
+      setValues(hydrateValues({ ...initialValues,
         uploadedBy: initialData ? initialData.uploadedBy || '' : user?.email || '',
       }));
       setErrors({});
@@ -312,6 +314,8 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
       availabilitySnapshot.current = initialData;
       setFormBaseline(initialData ? { ...pptFormSnapshot(initialData),
         status: initialData.status ?? null, lockInDate: reviewDateValue(initialData.lockInDate) || null,
+        latitude: initialValues.latitude === '' ? null : Number(initialValues.latitude),
+        longitude: initialValues.longitude === '' ? null : Number(initialValues.longitude),
       } : null);
       reviewDateTouched.current = false;
       setContactTouched(false);
@@ -333,12 +337,26 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
   const isEditing = Boolean(initialData);
   const needsLocation = !isEditing || values.googleLocation.trim() !== (formBaseline?.googleLocation || '').trim();
   const needsLandType = !isEditing || values.landType !== (formBaseline?.landType ?? '');
+  const refreshLocation = isEditing && needsLocation && !availabilityOnly;
+  const locationResolved = useCallback((url, point) => {
+    setValues(previous => previous.googleLocation.trim() === url
+      ? { ...previous, latitude: point.latitude, longitude: point.longitude } : previous);
+    setErrors(previous => ({ ...previous, googleLocation: null }));
+  }, []);
+  const location = useMapsLocation({ url: values.googleLocation, enabled: visible && refreshLocation,
+    staged: typeof initialData?.id === 'string', onResolved: locationResolved });
+  const locationReady = location.status === 'ready' && values.latitude === location.latitude && values.longitude === location.longitude;
 
   const set = (field) => (val) => {
     if (availabilityOnly && !AVAILABILITY_FIELDS.includes(field)) return;
     if (field === 'availabilityLastReviewedOn') reviewDateTouched.current = true;
     setValues(prev => ({
       ...prev, [field]: val,
+      ...(isEditing && field === 'googleLocation' && val.trim() !== prev.googleLocation.trim() ? {
+        // Clear the old pin immediately. Reverting the URL restores its saved pin.
+        latitude: val.trim() === (formBaseline?.googleLocation || '').trim() ? formBaseline?.latitude ?? '' : '',
+        longitude: val.trim() === (formBaseline?.googleLocation || '').trim() ? formBaseline?.longitude ?? '' : '',
+      } : {}),
       ...(field === 'availability' && !reviewDateTouched.current ? {
         availabilityLastReviewedOn: suggestedReviewDate(availabilitySnapshot.current, val),
       } : {}),
@@ -409,6 +427,9 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
       if (countError) e.washroom_count = countError;
       if (needsLandType && !values.landType.trim()) e.landType = 'Land Type is required';
       if (needsLocation && !values.googleLocation.trim()) e.googleLocation = 'Google Location URL is required';
+      else if (refreshLocation && !locationReady) {
+        e.googleLocation = location.message || 'Wait for the location coordinates to refresh before saving.';
+      }
       const spaces = (values.totalSpaceSqft || []).filter(v => v != null && v > 0);
       if (spaces.length === 0) e.totalSpaceSqft = 'At least one space value is required';
       if (!values.ratePerSqft && values.ratePerSqft !== 0) e.ratePerSqft = 'Rate per sq ft is required';
@@ -481,6 +502,16 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
     // Double-write: flatten media back to photos CSV for legacy column
     const allUrls = [...(media.images || []), ...(media.videos || []), ...(media.docs || [])];
     const photosValue = allUrls.length > 0 ? allUrls.join(',') : null;
+    const coordinates = {
+      latitude: submissionValues.latitude === '' ? null : submissionValues.latitude,
+      longitude: submissionValues.longitude === '' ? null : submissionValues.longitude,
+    };
+    if (isEditing && !needsLocation) {
+      for (const key of ['latitude', 'longitude']) {
+        const numeric = coordinates[key] == null ? null : Number(coordinates[key]);
+        if (numeric === formBaseline?.[key]) delete coordinates[key];
+      }
+    }
 
     return {
         ...availabilityData,
@@ -563,8 +594,7 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
         scoutNotes: submissionValues.scoutNotes?.trim() || null,
         scoutVoiceNotes: (submissionValues.scoutVoiceNotes || []).map(note => ({ id: note.id })),
         warehouseData: {
-          latitude: submissionValues.latitude === '' ? null : submissionValues.latitude,
-          longitude: submissionValues.longitude === '' ? null : submissionValues.longitude,
+          ...coordinates,
           fireNocAvailable: typeof submissionValues.fireNocAvailable === 'boolean' ? submissionValues.fireNocAvailable : null,
           fireSafetyMeasures: submissionValues.fireSafetyMeasures || null,
           landType: submissionValues.landType || null,
@@ -820,9 +850,12 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
               />
             </Field>
 
-            <Field label="Google Location URL" required={needsLocation} error={errors.googleLocation}>
+            <Field label="Google Location URL" required={needsLocation} error={location.message || errors.googleLocation}>
               <TextInput mobile={m} value={values.googleLocation} onChange={set('googleLocation')} placeholder="Google Maps URL" type="url" data-field="googleLocation" />
             </Field>
+            {refreshLocation && location.status === 'pending' && <p role="status">Refreshing location coordinates…</p>}
+            {refreshLocation && locationReady && <p role="status">Coordinates and alternative link refreshed.</p>}
+            {refreshLocation && location.status === 'error' && <Button type="default" onClick={location.retry}>Retry location check</Button>}
 
             {/* Read-only fallback, rebuilt live from the coordinate fields below. */}
             <Field label="Alternative Maps Link" tooltip={COORD_MAPS_LINK_TOOLTIP}>
@@ -851,12 +884,12 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
             {row(<>
               {col(
                 <Field label="Latitude" error={errors.latitude}>
-                  <TextInput mobile={m} value={values.latitude} onChange={set('latitude')} placeholder="Enter latitude" />
+                  <TextInput mobile={m} value={values.latitude} onChange={set('latitude')} placeholder="Enter latitude" readOnly={refreshLocation} />
                 </Field>,
                 true)}
               {col(
                 <Field label="Longitude" error={errors.longitude}>
-                  <TextInput mobile={m} value={values.longitude} onChange={set('longitude')} placeholder="Enter longitude" />
+                  <TextInput mobile={m} value={values.longitude} onChange={set('longitude')} placeholder="Enter longitude" readOnly={refreshLocation} />
                 </Field>,
                 true)}
             </>)}
