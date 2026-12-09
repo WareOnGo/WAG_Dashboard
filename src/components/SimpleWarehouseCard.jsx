@@ -17,6 +17,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { canEditWarehouse, canEditWarehouseAvailability } from '../utils/warehousePermissions';
 import { formatAvailabilityReview } from '../utils/availabilityReview';
 import './SimpleWarehouseCard.css';
+import AiReviewControls from './fieldReview/AiReviewControls';
 
 /**
  * Simple Warehouse Card - Matching site's design system
@@ -294,6 +295,7 @@ const SimpleWarehouseCard = ({
             </div>
           )}
 
+          {!actions && <AiReviewControls warehouse={warehouse} />}
           {/* Actions */}
           <div className="simple-warehouse-card__actions">
             {actions || (

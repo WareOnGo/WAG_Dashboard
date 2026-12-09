@@ -21,6 +21,9 @@ import {
 } from '@ant-design/icons';
 import { warehouseService } from '../services/warehouseService';
 import CardView from './CardView';
+import { AiReviewProvider } from './fieldReview/AiReviewProvider';
+import ReviewQueueFilters from './fieldReview/ReviewQueueFilters';
+import BulkQaDialog from './fieldReview/BulkQaDialog';
 import ListingPagination from './ListingPagination';
 
 // Lazy-loaded heavy components:
@@ -77,6 +80,8 @@ const Dashboard = () => {
 
   // Filter and search state + logic (shared with the review queue)
   const filters = useWarehouseFilters(warehouses);
+  const { setReviewFilters } = filters;
+  useEffect(() => { setReviewFilters(current => Object.keys(current).length ? {} : current); }, [accessKey, setReviewFilters]);
   const {
     queryParams,
     searchText, setSearchText,
@@ -88,6 +93,7 @@ const Dashboard = () => {
 
   // Filter panel visibility
   const [filtersVisible, setFiltersVisible] = useState(false);
+  const [bulkQaOpen, setBulkQaOpen] = useState(false);
 
   // Pagination state (server-side). `total` is the filtered total from the API;
   // `warehouses` holds only the current page.
@@ -552,7 +558,7 @@ const Dashboard = () => {
   }
 
   return (
-    <div className="dashboard-page" style={{ padding: isMobile ? '8px' : '24px' }}>
+    <AiReviewProvider warehouses={warehouses}><div className="dashboard-page" style={{ padding: isMobile ? '8px' : '24px' }}>
       <Card
         className="dashboard-panel"
         style={{
@@ -670,6 +676,9 @@ const Dashboard = () => {
           </div>
         )}
 
+        {user?.isAdmin && <><ReviewQueueFilters filters={filters} />
+          <Button onClick={() => setBulkQaOpen(true)}>Bulk send to AI review</Button>
+          {bulkQaOpen && <BulkQaDialog open onClose={() => setBulkQaOpen(false)} onSent={refreshWarehouses} initialFilters={filters.queryParams} />}</>}
         <AppliedWarehouseFilters filters={filters} resultCount={total} loading={loading} />
         {filtersVisible && <WarehouseFilterBar key={accessKey} filters={filters} />}
 
@@ -836,7 +845,7 @@ const Dashboard = () => {
         onClose={() => setViewDetailsVisible(false)}
         warehouse={selectedWarehouse}
       />
-    </div>
+    </div></AiReviewProvider>
   );
 };
 

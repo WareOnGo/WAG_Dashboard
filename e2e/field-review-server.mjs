@@ -9,7 +9,7 @@ import react from '@vitejs/plugin-react';
 const frontendRoot = fileURLToPath(new URL('../', import.meta.url));
 const backendRoot = resolve(process.env.E2E_BACKEND_ROOT || join(frontendRoot, '../Backend_Repository'));
 const backend = createRequire(join(backendRoot, 'package.json'));
-export async function startFieldReviewServer() {
+export async function startFieldReviewServer({ quickFixes = false } = {}) {
   const base = backend('./tests/helpers/testDatabaseUrl')(process.env.TEST_DATABASE_URL);
   const schema = 'behavior_qa_' + randomBytes(8).toString('hex'),
     url = new URL(base);
@@ -83,6 +83,14 @@ export async function startFieldReviewServer() {
   const qaService = new QaService({ repository: qaRepository,
     source: new QaSource({ repository: qaRepository, sourceDb: () => db, mode: 'warehouse' }),
     worker: { drain: async () => {} }, fieldReviews: service, handoffMode: 'field-review' });
+  let qaWorker;
+  if (quickFixes) {
+    const { QaWorker } = backend('./src/warehouseQa/worker');
+    qaWorker = new QaWorker({ repository: qaRepository, handoffMode: 'field-review', inference: {
+      evaluate: async snapshot => ({ result: backend('./tests/fixtures/warehouseQa').result(snapshot) })
+    } });
+    qaService.worker = qaWorker;
+  }
   const WarehouseController = backend('./src/controllers/warehouseController');
   const WarehouseService = backend('./src/services/warehouseService');
   const WarehouseModel = backend('./src/models/warehouseModel');
@@ -97,6 +105,7 @@ export async function startFieldReviewServer() {
       server.closeAllConnections();
       await new Promise(r => server.close(r));
     }
+    if (qaWorker) await qaWorker.stop();
     await db.$disconnect();
     if (created) await root.$executeRawUnsafe('DROP SCHEMA "' + schema + '" CASCADE');
     await root.$disconnect();
@@ -111,6 +120,7 @@ export async function startFieldReviewServer() {
     await createSchema(db);
     await migrate(db, true);
     await backend('./scripts/migrateWarehouseQa').migrate(db, true);
+    await backend('./scripts/migrateWarehouseReviewStamp').migrate(db, true);
     await db.verifiedNumber.createMany({
       data: [{
         id: 1,
@@ -197,7 +207,7 @@ export async function startFieldReviewServer() {
     };
     await seed();
     const app = express();
-    app.use(express.json());
+    app.use(express.json({ limit: '10mb' }));
     app.put('/fixture/upload/:file', express.raw({ type: () => true, limit: '50mb' }), (req, res) => {
       if (req.headers['if-none-match'] !== '*') return res.sendStatus(403);
       if (uploadedFiles.has(req.params.file)) return res.sendStatus(412);
@@ -247,7 +257,7 @@ export async function startFieldReviewServer() {
     app.use('/api/ai-qa', backend('./src/routes/warehouseQa').createRouter({ getService: () => qaService }));
     app.use('/api/warehouses', (req, _res, next) => { req.audit = () => {}; next(); });
     const warehouseView = [authMiddleware.authenticateJWT, authMiddleware.requireAccess('WAREHOUSE_VIEW_OWN')];
-    app.get('/api/warehouses', ...warehouseView, warehouseController.getAllWarehouses);
+    app.get('/api/warehouses', ...warehouseView, backend('./src/middleware/reviewFilterAccess').reviewFilterAccess, warehouseController.getAllWarehouses);
     app.get('/api/warehouses/filter-options', ...warehouseView, warehouseController.getFilterOptions);
     app.get('/api/warehouses/:id', ...warehouseView,
       backend('./src/middleware/warehouseAccess').requireWarehouseEntry('view'), warehouseController.getWarehouseById);
@@ -310,6 +320,7 @@ export async function startFieldReviewServer() {
       url: 'http://127.0.0.1:' + server.address().port,
       db,
       service,
+      fixtures: { completePptForm: backend('./tests/fixtures/pptForm').completePptForm },
       qa: { service: qaService, repository: qaRepository, result: backend('./tests/fixtures/warehouseQa').result },
       seed,
       close

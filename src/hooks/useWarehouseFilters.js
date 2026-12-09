@@ -17,6 +17,7 @@ import { useMemo, useState } from 'react';
  */
 export function useWarehouseFilters(items = []) {
   const [searchText, setSearchText] = useState('');
+  const [reviewFilters, setReviewFilters] = useState({});
   const [selectedOwnerType, setSelectedOwnerType] = useState('');
   const [selectedOwnerName, setSelectedOwnerName] = useState('');
   const [selectedListingType, setSelectedListingType] = useState('');
@@ -41,6 +42,7 @@ export function useWarehouseFilters(items = []) {
 
   const clearFilters = () => {
     setSearchText('');
+    setReviewFilters({});
     setSelectedOwnerType('');
     setSelectedOwnerName('');
     setSelectedListingType('');
@@ -216,7 +218,7 @@ export function useWarehouseFilters(items = []) {
   // fetching (Dashboard and field reviews). Only non-default values are included.
   // Submission review dates remain client-side and are intentionally excluded.
   const queryParams = useMemo(() => {
-    const p = {};
+    const p = { ...reviewFilters };
     if (searchText) p.search = searchText;
     if (selectedOwnerType) p.warehouseOwnerType = selectedOwnerType;
     if (selectedOwnerName) p.contactPerson = selectedOwnerName;
@@ -238,7 +240,7 @@ export function useWarehouseFilters(items = []) {
     if (budgetRange[1] !== null) p.maxRate = budgetRange[1];
     return p;
   }, [
-    searchText, selectedOwnerType, selectedType, selectedCity, selectedState,
+    reviewFilters, searchText, selectedOwnerType, selectedType, selectedCity, selectedState,
     selectedZone, selectedAvailability, selectedBroker, fireNocFilter, selectedLandType,
     selectedOwnerName,
     selectedListingType,
@@ -249,6 +251,7 @@ export function useWarehouseFilters(items = []) {
   return {
     filtered,
     queryParams,
+    reviewFilters, setReviewFilters,
     searchText, setSearchText,
     selectedOwnerType, setSelectedOwnerType,
     selectedOwnerName, setSelectedOwnerName,

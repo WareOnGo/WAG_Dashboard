@@ -1,3 +1,4 @@
+import AiReviewControls from './fieldReview/AiReviewControls';
 import useFieldReviewCreation from './fieldReview/useFieldReviewCreation';
 import FieldReviewSelection from './fieldReview/FieldReviewSelection';
 import { FieldReviewSelectionContext } from './fieldReview/SelectionContext';
@@ -397,7 +398,7 @@ const WarehouseDetailsModal = ({
       visible={visible}
       onClose={creation.onClose}
       title={`Warehouse #${warehouse.id}`}
-      toolbar={fieldReviewToolbar ?? creation.toolbar}
+      toolbar={fieldReviewToolbar ?? <>{creation.toolbar}{enableFieldReview && !snapshotOnly && <AiReviewControls warehouse={warehouse} />}</>}
       maxWidth="900px"
       className="warehouse-details-modal"
       footer={m ? actions : undefined}

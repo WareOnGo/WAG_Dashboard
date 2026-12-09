@@ -7,7 +7,7 @@ import { fieldReviewService } from '../../../services/fieldReviewService';
 import { aiQaService } from '../../../services/aiQaService';
 
 vi.mock('../../../services/fieldReviewService', () => ({ fieldReviewService: { list: vi.fn(), reviewers: vi.fn(), whatsappAlerts: vi.fn(), setWhatsappAlerts: vi.fn() } }));
-vi.mock('../../../services/aiQaService', () => ({ aiQaService: { summary: vi.fn() } }));
+vi.mock('../../../services/aiQaService', () => ({ aiQaService: { summary: vi.fn(), options: vi.fn(), stageCounts: vi.fn() } }));
 vi.mock('../AiQaStage', () => ({ default: () => <section aria-label="AI flags stage">Local AI review stage</section> }));
 vi.mock('../../CardView', () => ({ default: ({ warehouses }) => <div>{warehouses.map(w => <p key={w.id}>Warehouse #{w.id}</p>)}</div> }));
 vi.mock('../FieldReviewDialog', () => ({ default: ({ reviewId }) => <p>Opened review {reviewId}</p> }));
@@ -18,6 +18,8 @@ beforeEach(() => {
   fieldReviewService.reviewers.mockReset().mockResolvedValue([{ email: 'meera@wareongo.com', name: 'Meera Shah' }]);
   fieldReviewService.whatsappAlerts.mockReset().mockResolvedValue({ enabled: false, available: true });
   fieldReviewService.setWhatsappAlerts.mockReset().mockImplementation(async enabled => ({ enabled, available: true }));
+  aiQaService.options.mockReset().mockResolvedValue({ employees: [{ value: 'prem@example.com', label: 'Prem' }], senders: [{ value: 'auto', label: 'Auto' }, { value: 'nihas@example.com', label: 'Nihas' }] });
+  aiQaService.stageCounts.mockReset().mockResolvedValue({ AI_REVIEW: 2, DISMISSED: 3, employee: 4 });
   aiQaService.summary.mockReset().mockResolvedValue({ pending_warehouses: 10 });
 });
 
@@ -219,4 +221,19 @@ it('clears an admin-only filter through the shared filter panel reset', async ()
   expect(reset).toBeEnabled();
   fireEvent.click(reset);
   await waitFor(() => expect(fieldReviewService.list).toHaveBeenLastCalledWith({ view: 'verify', page: 1, limit: 20 }, expect.any(AbortSignal)));
+});
+
+it('shares entered-by and sender filters across stage changes and displays stage counts', async () => {
+  fieldReviewService.list.mockResolvedValue(result(4821));
+  render(tree({ email: 'admin@wareongo.com', isAdmin: true }));
+  await screen.findByText('Warehouse #4821');
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Entered by' }));
+  fireEvent.click(await screen.findByText('Prem'));
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Sent for review by' }));
+  fireEvent.click(await screen.findByText('Nihas'));
+  await waitFor(() => expect(fieldReviewService.list).toHaveBeenLastCalledWith(expect.objectContaining({ enteredBy: 'prem@example.com', sentBy: 'nihas@example.com' }), expect.any(AbortSignal)));
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Review stage' }));
+  fireEvent.click(await screen.findByText('Dismissed (3)'));
+  expect(await screen.findByRole('region', { name: 'AI flags stage' })).toBeInTheDocument();
+  await waitFor(() => expect(aiQaService.stageCounts).toHaveBeenLastCalledWith(expect.objectContaining({ enteredBy: 'prem@example.com', sentBy: 'nihas@example.com' }), expect.any(AbortSignal)));
 });

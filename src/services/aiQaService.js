@@ -20,7 +20,7 @@ async function request(path, { body, signal, params, timeout } = {}) {
   }
 }
 
-async function write(path, body) {
+async function write(path, body, timeout) {
   // Keep the same operation ID after a lost response; scope it to the token so
   // retries cannot cross identities. Never log or persist tokens.
   const key = JSON.stringify([getStoredToken(), path, body]);
@@ -31,7 +31,7 @@ async function write(path, body) {
   if (!prior && retries.size >= 100) retries.delete(retries.keys().next().value);
   retries.set(key, { id: requestId, at: Date.now() });
   try {
-    const result = await request(path, { body: { ...body, request_id: requestId } });
+    const result = await request(path, { body: { ...body, request_id: requestId }, timeout });
     retries.delete(key);
     return result;
   } catch (error) {
@@ -42,6 +42,14 @@ async function write(path, body) {
 
 const runPath = (id) => '/runs/' + encodeURIComponent(id);
 export const aiQaService = {
+  options: signal => request('/options', { signal }),
+  stageCounts: (params, signal) => request('/stage-counts', { params, signal }),
+  preview: (body, signal) => request('/bulk/preview', { body, signal }),
+  send: (previewId, count) => write('/bulk/send', { preview_id: previewId, confirmed_count: count }, 105000),
+  importIds: body => request('/import-ids', { body }),
+  resolve: body => write('/bulk/resolve', body),
+  summaries: (ids, signal) => request('/warehouse-summaries', { params: { ids: ids.join(',') }, signal }),
+  stamp: (id, revision) => request('/warehouses/' + id + '/reviewed', { body: { expected_revision: revision } }),
   summary: (signal, params) => request('/summary', { signal, params }),
   reviewers: (run, signal) => request(runPath(run) + '/reviewers', { signal }),
   config: (signal) => request('/config', { signal }),

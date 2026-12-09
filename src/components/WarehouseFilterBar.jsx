@@ -42,6 +42,10 @@ function appliedFilters(filters) {
   [['submittedDateRange', 'setSubmittedDateRange', 'Submitted'], ['reviewedDateRange', 'setReviewedDateRange', 'Approved']].forEach(([key, setter, label]) => {
     if (filters[key]?.some(Boolean)) active.push({ key, label: `${label}: ${filters[key][0] || 'Any'} → ${filters[key][1] || 'Any'}`, clear: () => filters[setter]([null, null]) });
   });
+  for (const [key, value] of Object.entries(filters.reviewFilters || {})) {
+    const label = ({ enteredBy: 'Entered by', sentBy: 'Sent for review by', reviewStage: 'Review stage', reviewedStatus: 'Reviewed status', micromarket: 'Micromarket', enteredFrom: 'Entered from', enteredTo: 'Entered to' })[key] || key;
+    active.push({ key, label: `${label}: ${value}`, clear: () => filters.setReviewFilters(current => { const next = { ...current }; delete next[key]; return next; }) });
+  }
   return active;
 }
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, App, Button, Empty, Input, Select, Tag } from 'antd';
+import { Alert, Button, Checkbox, Empty, Input, Select, Tag } from 'antd';
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import { aiQaService } from '../../services/aiQaService';
 import { warehouseService } from '../../services/warehouseService';
@@ -11,10 +11,20 @@ import { snapshotWarehouse } from './aiQaReviewDraft';
 import { aiQaStage } from './aiQaStages';
 import AiQaReviewDialog from './AiQaReviewDialog';
 import ReviewAdminFilter from './ReviewAdminFilter';
+import SendQaDialog from './SendQaDialog';
+import BulkQaDialog from './BulkQaDialog';
+import BulkResolveDialog from './BulkResolveDialog';
+import WarehouseFilterBar from '../WarehouseFilterBar';
+import useWarehouseFilters from '../../hooks/useWarehouseFilters';
+import { pasteAsOneLine } from '../../utils/pasteLines';
 import './aiQa.css';
 
-export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewerChange, onClearFilters }) {
-  const { message } = App.useApp();
+export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewerChange, onClearFilters, filters: suppliedFilters }) {
+  const ownFilters = useWarehouseFilters();
+  const filters = suppliedFilters || ownFilters;
+  const sharedQuery = JSON.stringify(filters.queryParams);
+  const [sort, setSort] = useState('newest'), [selected, setSelected] = useState([]), [bulkAction, setBulkAction] = useState(null), [bulkOpen, setBulkOpen] = useState(false), [filtersOpen, setFiltersOpen] = useState(false);
+  const [bulkResult, setBulkResult] = useState(null);
   const { isMobile } = useViewport();
   const resultsRef = useRef(null);
   const [pageSize, setPageSize] = useState(20);
@@ -28,10 +38,7 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
     [whid, setWhid] = useState(null),
     [search, setSearch] = useState(''),
     [showHistory, setShowHistory] = useState(false);
-  const [batchOpen, setBatchOpen] = useState(false),
-    [ids, setIds] = useState(''),
-    [job, setJob] = useState(null),
-    [starting, setStarting] = useState(false);
+  const [batchOpen, setBatchOpen] = useState(false), [job, setJob] = useState(null);
   const [jobError, setJobError] = useState('');
   const [page, setPage] = useState(1),
     [searchTerm, setSearchTerm] = useState('');
@@ -39,7 +46,8 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
   const [reviewers, setReviewers] = useState([]);
   const [reviewersLoading, setReviewersLoading] = useState(false);
   const [reviewersError, setReviewersError] = useState('');
-  const mounted = useRef(false);
+  useEffect(() => { setSelected([]); setPage(1); }, [sharedQuery, sort]);
+  useEffect(() => { setSelected([]); }, [page, runId, searchTerm, reviewerEmail, showHistory]);
   useEffect(() => {
     const timer = setTimeout(() => {
       setSearchTerm(search.trim());
@@ -47,14 +55,8 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
     }, 300);
     return () => clearTimeout(timer);
   }, [search]);
-  const refresh = useCallback(() => setRevision((n) => n + 1), []);
+  const refresh = useCallback(() => { setRevision(n => n + 1); window.dispatchEvent(new Event('warehouse-field-review-updated')); }, []);
   useEffect(() => { setPage(1); }, [reviewerEmail]);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([aiQaService.config(controller.signal), aiQaService.runs(controller.signal)])
@@ -94,7 +96,7 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
     setLoading(true);
     setError('');
     aiQaService
-      .list(runId, controller.signal, { page, limit: pageSize, stage: showHistory ? 'all' : 'AI_REVIEW', search: searchTerm, ...(reviewerEmail ? { reviewerEmail } : {}) })
+      .list(runId, controller.signal, { ...JSON.parse(sharedQuery), page, limit: pageSize, stage: JSON.parse(sharedQuery).reviewStage || (showHistory ? 'all' : 'AI_REVIEW'), search: searchTerm, sort, ...(reviewerEmail ? { reviewerEmail } : {}) })
       .then(async (result) => {
         if (controller.signal.aborted) return;
         // Use the same bounded warehouse read as the dashboard/PPT picker so
@@ -117,7 +119,7 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
         if (page > Math.max(1, Math.ceil(result.total / pageSize)))
           setPage(Math.max(1, Math.ceil(result.total / pageSize)));
         aiQaService
-          .summary(controller.signal, reviewerEmail ? { reviewerEmail } : {})
+          .summary(controller.signal, { ...JSON.parse(sharedQuery), reviewStage: undefined, ...(reviewerEmail ? { reviewerEmail } : {}) })
           .then((summary) => {
             if (!controller.signal.aborted) {
               onCountChange(summary.pending_warehouses);
@@ -142,7 +144,7 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [runId, revision, onCountChange, page, pageSize, showHistory, searchTerm, reviewerEmail]);
+  }, [runId, revision, onCountChange, page, pageSize, showHistory, searchTerm, reviewerEmail, sharedQuery, sort]);
   const jobId = job?.id;
   useEffect(() => {
     if (!jobId || jobError) return;
@@ -185,43 +187,13 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
     };
   }, [jobId, jobError, refresh]);
 
-  async function startBatch() {
-    if (!/^\s*\d+(?:[\s,]+\d+)*\s*$/.test(ids)) {
-      message.error('Enter warehouse IDs separated by commas or spaces.');
-      return;
-    }
-    const values = ids
-      .trim()
-      .split(/[\s,]+/)
-      .map(Number);
-    if (new Set(values).size !== values.length || values.length > 100) {
-      message.error('Use unique warehouse IDs, up to 100 per batch.');
-      return;
-    }
-    setStarting(true);
-    try {
-      const result = await aiQaService.createRun(values);
-      if (mounted.current) {
-        if (result.skipped)
-          message.info(
-            `${result.skipped} listings were skipped because they are outside this QA policy's scope.`
-          );
-        setJob(result);
-        setJobError('');
-        setBatchOpen(false);
-      }
-    } catch (e) {
-      if (mounted.current) message.error(e.message);
-    } finally {
-      if (mounted.current) setStarting(false);
-    }
-  }
   const run = runs.find((r) => r.id === runId);
   const adminLabel = showHistory ? 'Admin / reviewer' : 'Reviewed by';
-  const activeFilterCount = Number(!!search) + Number(!!reviewerEmail) + Number(!!runId && runId !== 'inbox');
+  const activeFilterCount = Number(!!search) + Number(!!reviewerEmail) + Number(!!runId && runId !== 'inbox') + Object.keys(filters.queryParams).filter(key => key !== 'search').length;
   const clearAllFilters = () => {
     setSearch('');
     setSearchTerm('');
+    filters.clearFilters();
     onReviewerChange('');
     onClearFilters?.();
     setRunId('inbox');
@@ -237,12 +209,17 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
     const review = warehouse._qaReview;
     const machine = review.candidates.filter((candidate) => candidate.source === 'MACHINE').length;
     const human = review.candidates.length - machine;
-    const stage = aiQaStage(review.stage);
+    const stage = aiQaStage(review.queue_stage || review.stage);
     return {
       contactContent: null,
       statusContent: <Tag color={stage.color}>{stage.label}</Tag>,
       metaInfo: (
         <div className="fr-stack aiq-card-meta">
+          {review.stage === 'AI_REVIEW' && <Checkbox aria-label={`Select WH${review.warehouse_id}`} checked={selected.includes(`${review.run_id}:${review.warehouse_id}`)}
+            onChange={e => setSelected(current => e.target.checked ? [...current, `${review.run_id}:${review.warehouse_id}`] : current.filter(key => key !== `${review.run_id}:${review.warehouse_id}`))}>Select review</Checkbox>}
+          <span>Entered by: {review.entered_by || 'Not recorded'}</span>
+          <span>{review.waiting_days ?? 0} days {review.stage === 'AI_REVIEW' ? 'waiting for review' : 'to review'}</span>
+          {review.sent_by && <span>Sent by: {review.sent_by.id === 'warehouse-qa-cron' ? 'Auto' : review.sent_by.name}</span>}
           <span>
             {review.candidates.length} flagged fields · {review.checks.length} checks
           </span>
@@ -331,9 +308,10 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
           <Input
             aria-label="Search AI flags"
             prefix={<SearchOutlined />}
-            placeholder="Search warehouse ID or city"
+            placeholder="Search name, place, ID or phone, or paste IDs"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); filters.setSearchText(e.target.value); }}
+            onPaste={e => pasteAsOneLine(e, search, value => { setSearch(value); filters.setSearchText(value); })}
             allowClear
           />
         </div>
@@ -343,19 +321,22 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
           </Button>
           <Button
             disabled={!config || !!job}
-            onClick={() => {
-              setIds([...new Set((data?.warehouses || []).map((r) => r.warehouse_id))].join(', '));
-              setBatchOpen(true);
-            }}
+            onClick={() => setBatchOpen(true)}
           >
             Run QA
           </Button>
+          <Button onClick={() => setBulkOpen(true)}>Bulk send to AI review</Button>
+          <Button onClick={() => setFiltersOpen(value => !value)}>Warehouse filters</Button>
           <Button type="text" onClick={() => setDetailsOpen(true)}>
             Review stats
           </Button>
         </div>
       </div>
+      {filtersOpen && <WarehouseFilterBar filters={filters} />}
       <div className="fr-queue-review-filters" role="group" aria-label="Review filters">
+        <div className="fr-queue-review-filter"><label>Sort reviews</label><Select aria-label="Sort reviews" value={sort} onChange={setSort} options={[
+          ['oldest', 'Oldest first'], ['newest', 'Newest first'], ['most_flags', 'Most flags'], ['least_flags', 'Least flags']
+        ].map(([value, label]) => ({ value, label }))} /></div>
         <ReviewAdminFilter label={adminLabel} value={reviewerEmail} onChange={onReviewerChange} reviewers={reviewers} loading={reviewersLoading} />
         {!!activeFilterCount && <div className="applied-filters" aria-label="Applied filters">
           <span role="status">{activeFilterCount} active {activeFilterCount === 1 ? 'filter' : 'filters'}</span>
@@ -367,7 +348,7 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
       {showHistory && (
         <div className="fr-row">
           <Tag>All AI reviews</Tag>
-          <Button type="link" onClick={() => { setShowHistory(false); setPage(1); }}>
+          <Button type="link" onClick={() => { setShowHistory(false); filters.setReviewFilters(current => { const next = { ...current }; delete next.reviewStage; return next; }); setPage(1); }}>
             Back to pending reviews
           </Button>
         </div>
@@ -383,6 +364,10 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
           Batch: {new Date(run?.generated_at_utc).toLocaleString('en-IN')}
         </Tag>
       )}
+      {!!selected.length && <div className="fr-row"><span>{selected.length} reviews selected</span>
+        <Button onClick={() => setBulkAction('approve')}>Approve selected</Button><Button onClick={() => setBulkAction('dismiss')}>Dismiss selected</Button>
+        <Button onClick={() => setSelected([])}>Clear selection</Button></div>}
+      {bulkResult && <Alert type={bulkResult.failed.length ? 'warning' : 'success'} message={`${bulkResult.succeeded.length} reviews updated; ${bulkResult.failed.length} need attention.`} />}
       <div className="aiq-legend">
         <span>
           <i className="aiq-dot aiq-dot--machine" />
@@ -454,7 +439,7 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
             Field decisions in the current view.
           </p>
           {!showHistory && (
-            <Button disabled={!runId} onClick={() => { setShowHistory(true); setPage(1); setDetailsOpen(false); }}>
+            <Button disabled={!runId} onClick={() => { setShowHistory(true); filters.setReviewFilters(current => { const next = { ...current }; delete next.reviewStage; return next; }); setPage(1); setDetailsOpen(false); }}>
               View review history
             </Button>
           )}
@@ -498,49 +483,10 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
           onSaved={refresh}
         />
       )}
-      {batchOpen && (
-        <ResponsiveModal
-          visible
-          title="Run warehouse QA"
-          onClose={() => {
-            if (!starting) setBatchOpen(false);
-          }}
-          closable={!starting}
-          maskClosable={false}
-          maxWidth="600px"
-          className="fr-modal"
-          footer={
-            <div className="fr-row fr-end">
-              <Button disabled={starting} onClick={() => setBatchOpen(false)}>
-                Cancel
-              </Button>
-              <Button type="primary" loading={starting} onClick={startBatch}>
-                Run QA
-              </Button>
-            </div>
-          }
-        >
-          <p>
-            Evaluate PEB warehouse snapshots using deterministic checks and gpt-6.2-sol. RCC, BTS, Shed and
-            unknown types are skipped. New evaluations may use the configured OpenAI key; matching cached
-            results are reused.
-          </p>
-          <label className="fr-label" htmlFor="aiq-batch-ids">
-            Warehouse IDs
-          </label>
-          <Input.TextArea
-            id="aiq-batch-ids"
-            value={ids}
-            onChange={(e) => setIds(e.target.value)}
-            autoSize={{ minRows: 3 }}
-          />
-          <p className="fr-help">
-            {config?.source === 'pilot'
-              ? 'The pilot accepts its imported WHIDs and evaluates only eligible PEB listings. All evaluation and review data stays in the local QA database.'
-              : 'Reads the selected warehouses and stores QA suggestions for admin review. Source values are never changed by evaluation.'}
-          </p>
-        </ResponsiveModal>
-      )}
+      {batchOpen && <SendQaDialog open onClose={() => setBatchOpen(false)} onSent={result => { if (result.queued) { setJob(result); setJobError(''); } refresh(); }} />}
+      {bulkOpen && <BulkQaDialog open initialFilters={filters.queryParams} onClose={() => setBulkOpen(false)} onSent={() => refresh()} />}
+      {bulkAction && <BulkResolveDialog action={bulkAction} rows={rows.filter(row => selected.includes(`${row.run_id}:${row.warehouse_id}`))}
+        onClose={() => { setBulkAction(null); setSelected([]); }} onSaved={result => { setBulkResult(result); refresh(); window.dispatchEvent(new Event('warehouse-field-review-updated')); }} />}
     </section>
   );
 }

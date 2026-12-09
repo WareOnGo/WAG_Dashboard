@@ -4,6 +4,9 @@ import { mockWarehouses, mockWarehouse, mockApiErrors } from './mockData';
 const API_BASE_URL = 'http://localhost:3001/api';
 
 export const handlers = [
+  http.get('*/api/ai-qa/warehouse-summaries', () => HttpResponse.json({ success: true, data: [] })),
+  http.get('*/api/ai-qa/options', () => HttpResponse.json({ success: true, data: { employees: [], senders: [] } })),
+  http.get('*/api/ai-qa/stage-counts', () => HttpResponse.json({ success: true, data: {} })),
   http.post(`${API_BASE_URL}/warehouses/resolve-location`, async ({ request }) => {
     const { googleLocation } = await request.json();
     const match = googleLocation.match(/[?&]q=(-?[\d.]+),(-?[\d.]+)/);

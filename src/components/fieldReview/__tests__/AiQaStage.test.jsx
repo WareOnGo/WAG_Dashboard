@@ -81,7 +81,7 @@ it('filters pending AI reviews and opens history through stats while preserving 
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Filter by admin or reviewer' }));
   fireEvent.click(await screen.findByText('Meera Shah (meera@wareongo.com)'));
   await waitFor(() => expect(aiQaService.list).toHaveBeenLastCalledWith('inbox', expect.any(AbortSignal), {
-    page: 1, limit: 20, stage: 'AI_REVIEW', search: '', reviewerEmail: 'meera@wareongo.com'
+    page: 1, limit: 20, sort: 'newest', stage: 'AI_REVIEW', search: '', reviewerEmail: 'meera@wareongo.com'
   }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Search AI flags' }), { target: { value: 'Bhiwandi' } });
   await waitFor(() => expect(aiQaService.list).toHaveBeenLastCalledWith('inbox', expect.any(AbortSignal), expect.objectContaining({ search: 'Bhiwandi' })));
@@ -89,20 +89,20 @@ it('filters pending AI reviews and opens history through stats while preserving 
   const history = await screen.findByRole('dialog', { name: 'Review stats & history' });
   fireEvent.click(within(history).getByRole('button', { name: 'View review history' }));
   await waitFor(() => expect(aiQaService.list).toHaveBeenLastCalledWith('inbox', expect.any(AbortSignal), {
-    page: 1, limit: 20, stage: 'all', search: 'Bhiwandi', reviewerEmail: 'meera@wareongo.com'
+    page: 1, limit: 20, sort: 'newest', stage: 'all', search: 'Bhiwandi', reviewerEmail: 'meera@wareongo.com'
   }));
   expect(screen.queryByRole('dialog', { name: 'Review stats & history' })).not.toBeInTheDocument();
   expect(screen.getByText('All AI reviews', { exact: true })).toBeInTheDocument();
   expect(screen.getByText('Admin / reviewer', { exact: true })).toBeInTheDocument();
   expect(aiQaService.reviewers).toHaveBeenCalledTimes(1);
-  await waitFor(() => expect(aiQaService.summary).toHaveBeenLastCalledWith(expect.any(AbortSignal), { reviewerEmail: 'meera@wareongo.com' }));
+  await waitFor(() => expect(aiQaService.summary).toHaveBeenLastCalledWith(expect.any(AbortSignal), expect.objectContaining({ reviewerEmail: 'meera@wareongo.com' })));
   expect(screen.getByText('2 active filters')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Clear All Filters' }));
-  await waitFor(() => expect(aiQaService.list).toHaveBeenLastCalledWith('inbox', expect.any(AbortSignal), { page: 1, limit: 20, stage: 'all', search: '' }));
+  await waitFor(() => expect(aiQaService.list).toHaveBeenLastCalledWith('inbox', expect.any(AbortSignal), { page: 1, limit: 20, sort: 'newest', stage: 'all', search: '' }));
   expect(screen.getByRole('textbox', { name: 'Search AI flags' })).toHaveValue('');
   expect(screen.queryByLabelText('Applied filters')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Back to pending reviews' }));
-  await waitFor(() => expect(aiQaService.list).toHaveBeenLastCalledWith('inbox', expect.any(AbortSignal), { page: 1, limit: 20, stage: 'AI_REVIEW', search: '' }));
+  await waitFor(() => expect(aiQaService.list).toHaveBeenLastCalledWith('inbox', expect.any(AbortSignal), { page: 1, limit: 20, sort: 'newest', stage: 'AI_REVIEW', search: '' }));
   expect(screen.getByText('Reviewed by', { exact: true })).toBeInTheDocument();
   expect(screen.queryByText('All AI reviews', { exact: true })).not.toBeInTheDocument();
 });
@@ -138,7 +138,7 @@ it('a lost processing response can resume the same run without re-enqueuing ware
 });
 
 it('an admin starts a manual batch and the page advances it through the authenticated API', async () => {
-  aiQaService.createRun.mockResolvedValue({ id: 'new-run', status: 'QUEUED' });
+  aiQaService.createRun.mockResolvedValue({ id: 'new-run', status: 'QUEUED', queued: 2 });
   aiQaService.processRun.mockResolvedValue({ id: 'new-run', status: 'COMPLETED' });
   renderStage();
   await screen.findByRole('heading', { name: 'Warehouse 1' });
@@ -198,4 +198,14 @@ it('an authorization failure does not retain source records on screen', async ()
   renderStage();
   expect(await screen.findByRole('alert')).toHaveTextContent('Access removed');
   expect(screen.queryByRole('heading', { name: 'Warehouse 1' })).not.toBeInTheDocument();
+});
+
+it('sorts the queue and clears card selection when sort changes', async () => {
+  renderStage();
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select WH1' }));
+  expect(screen.getByText('1 reviews selected')).toBeInTheDocument();
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Sort reviews' }));
+  fireEvent.click(await screen.findByText('Most flags'));
+  await waitFor(() => expect(aiQaService.list).toHaveBeenLastCalledWith('inbox', expect.any(AbortSignal), expect.objectContaining({ sort: 'most_flags', page: 1 })));
+  expect(screen.getByRole('checkbox', { name: 'Select WH1' })).not.toBeChecked();
 });

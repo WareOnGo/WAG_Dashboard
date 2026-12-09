@@ -10,7 +10,9 @@ export default defineConfig({
     css: true,
     // Real Ant Design interactions are expensive under jsdom + coverage.
     maxWorkers: 2,
-    testTimeout: 15000,
+    // Full-page form/queue interactions can exceed 15s with V8 coverage on
+    // shared runners; individual waitFor assertions retain their own limits.
+    testTimeout: 30000,
     reporters: ['default', 'junit', 'json'],
     outputFile: { junit: 'test-results/junit.xml', json: 'test-results/results.json' },
     env: {
