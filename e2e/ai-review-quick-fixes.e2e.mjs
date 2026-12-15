@@ -32,11 +32,26 @@ test('admin dashboard, bulk sending, queue resolution and employee visibility wo
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.route('**/*', route => new URL(route.request().url()).origin === server.url ? route.continue() : route.abort());
+  // Edit after the dashboard has loaded its details but before its separate
+  // status request. The Reviewed action must use the displayed snapshot.
+  let raced = false;
+  await page.route('**/warehouse-summaries?*', async route => {
+    if (!raced) {
+      raced = true;
+      await server.db.warehouseData.update({ where: { warehouseId: 4821 }, data: { powerKva: '250' } });
+    }
+    await route.continue();
+  });
   await page.goto(server.url + '/dashboard-reference?role=admin');
   await expect(card(page, 4821)).toBeVisible();
   await expect(card(page, 4823).getByRole('switch', { name: 'AI review WH4823' })).toBeDisabled();
   await expect(card(page, 4823)).toContainText('Not PEB, outside AI review for now');
 
+  await card(page, 4821).getByRole('button', { name: 'Reviewed', exact: true }).click();
+  await page.getByRole('button', { name: 'Mark Reviewed', exact: true }).click();
+  await expect(page.getByText('The warehouse changed. Refresh and check its details before marking Reviewed.', { exact: true })).toBeVisible();
+  expect(await server.db.$queryRaw`SELECT "warehouseId" FROM "WarehouseReviewStamp" WHERE "warehouseId"=4821 AND "invalidatedAt" IS NULL`).toEqual([]);
+  await page.reload();
   await card(page, 4821).getByRole('button', { name: 'Reviewed', exact: true }).click();
   await page.getByRole('button', { name: 'Mark Reviewed', exact: true }).click();
   await expect(card(page, 4821)).toContainText('Reviewed ·');

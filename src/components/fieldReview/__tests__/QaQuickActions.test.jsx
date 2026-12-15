@@ -10,11 +10,11 @@ vi.mock('../../../services/aiQaService', () => ({ aiQaService: {
 } }));
 vi.mock('../AiQaReviewDialog', () => ({ default: ({ whid }) => <div role="dialog">AI review for {whid}</div> }));
 const admin = { id: 1, email: 'admin@example.com', isAdmin: true };
-const warehouse = { id: 1, warehouseType: 'PEB' };
+const warehouse = { id: 1, warehouseType: 'PEB', review_revision: 'b'.repeat(32) };
 const wrap = (child, user = admin) => <AuthContext.Provider value={{ user }}><App>{child}</App></AuthContext.Provider>;
 beforeEach(() => {
   Object.values(aiQaService).forEach(fn => fn.mockReset());
-  aiQaService.summaries.mockResolvedValue([{ warehouse_id: 1, revision: 'a'.repeat(32), reviewed: null }]);
+  aiQaService.summaries.mockResolvedValue([{ warehouse_id: 1, reviewed: null }]);
   aiQaService.config.mockResolvedValue({});
 });
 it('opens Run QA empty, previews the unique ID count and displays the skipped IDs', async () => {
@@ -55,7 +55,9 @@ it('opens the existing AI dialog from a dashboard label and stamps the displayed
   expect(await screen.findByRole('dialog')).toHaveTextContent('AI review for 1');
   fireEvent.click(screen.getByRole('button', { name: 'Reviewed', exact: true }));
   fireEvent.click(await screen.findByRole('button', { name: 'Mark Reviewed', exact: true }));
-  await waitFor(() => expect(aiQaService.stamp).toHaveBeenCalledWith(1, 'a'.repeat(32)));
+  // The status request may run after a concurrent warehouse edit. Only the
+  // revision attached to the details actually displayed can be confirmed.
+  await waitFor(() => expect(aiQaService.stamp).toHaveBeenCalledWith(1, 'b'.repeat(32)));
 });
 it('does not expose AI controls to employees and shows only their adjudicated outcome', async () => {
   const employee = { id: 2, email: 'prem@example.com', isAdmin: false };
@@ -65,14 +67,38 @@ it('does not expose AI controls to employees and shows only their adjudicated ou
   expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Reviewed' })).not.toBeInTheDocument();
 });
+it('keeps the confirmed revision fixed if the warehouse refreshes while the confirmation is open', async () => {
+  aiQaService.stamp.mockResolvedValue({ by: 'Admin', at: new Date().toISOString() });
+  const tree = value => wrap(<AiReviewProvider warehouses={[value]}><AiReviewControls warehouse={value} /></AiReviewProvider>);
+  const view = render(tree(warehouse));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Reviewed', exact: true })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Reviewed', exact: true }));
+  view.rerender(tree({ ...warehouse, city: 'Pune', review_revision: 'c'.repeat(32) }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Mark Reviewed', exact: true }));
+  await waitFor(() => expect(aiQaService.stamp).toHaveBeenCalledWith(1, warehouse.review_revision));
+});
+it('requires a revision from the displayed warehouse even when a newer status revision exists', async () => {
+  const oldResponse = { id: 1, warehouseType: 'PEB' };
+  render(wrap(<AiReviewProvider warehouses={[oldResponse]}><AiReviewControls warehouse={oldResponse} /></AiReviewProvider>));
+  await waitFor(() => expect(aiQaService.summaries).toHaveBeenCalled());
+  expect(screen.getByRole('button', { name: 'Reviewed', exact: true })).toBeDisabled();
+});
 it('refreshes a Reviewed badge after an edited warehouse replaces the same ID', async () => {
   aiQaService.summaries.mockResolvedValueOnce([{ warehouse_id: 1, revision: 'a'.repeat(32), reviewed: { by: 'Admin', at: '2026-12-09T10:00:00Z' } }]);
   const tree = value => wrap(<AiReviewProvider warehouses={[value]}><AiReviewControls warehouse={value} /></AiReviewProvider>);
   const view = render(tree(warehouse));
   expect(await screen.findByText(/Reviewed · Admin/)).toBeInTheDocument();
-  view.rerender(tree({ ...warehouse, city: 'Mumbai' }));
+  view.rerender(tree({ ...warehouse, city: 'Mumbai', review_revision: 'c'.repeat(32) }));
   await waitFor(() => expect(screen.queryByText(/Reviewed · Admin/)).not.toBeInTheDocument());
   expect(await screen.findByRole('button', { name: 'Reviewed', exact: true })).toBeEnabled();
+});
+it('does not refetch status when a parent recreates the same warehouse array', async () => {
+  const tree = () => wrap(<AiReviewProvider warehouses={[{ ...warehouse }]}><AiReviewControls warehouse={warehouse} /></AiReviewProvider>);
+  const view = render(tree());
+  await waitFor(() => expect(screen.getByRole('switch', { name: 'AI review WH1' })).toBeEnabled());
+  expect(aiQaService.summaries).toHaveBeenCalledTimes(1);
+  view.rerender(tree());
+  expect(aiQaService.summaries).toHaveBeenCalledTimes(1);
 });
 it('keeps the single-send summary visible while refreshed dashboard cards are replaced', async () => {
   aiQaService.createRun.mockResolvedValue({ summary: { sent: [1], not_found: [] } });

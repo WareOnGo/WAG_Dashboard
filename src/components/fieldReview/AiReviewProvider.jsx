@@ -17,7 +17,8 @@ function Provider({ user, warehouses, children }) {
   const [review, setReview] = useState(null), [config, setConfig] = useState(null);
   const [receipt, setReceipt] = useState(null);
   const ids = warehouses.map(w => w.id).filter(Number.isInteger).join(',');
-  const refresh = useCallback(() => { setRevision(n => n + 1); window.dispatchEvent(new Event('warehouse-field-review-updated')); }, []);
+  const sourceRevisions = warehouses.map(w => `${w.id}:${w.review_revision || ''}`).join(',');
+  const refresh = useCallback(() => window.dispatchEvent(new Event('warehouse-field-review-updated')), []);
   useEffect(() => {
     const listener = () => setRevision(n => n + 1);
     window.addEventListener('warehouse-field-review-updated', listener);
@@ -30,7 +31,7 @@ function Provider({ user, warehouses, children }) {
       .then(rows => { if (!controller.signal.aborted) setSummaries(Object.fromEntries(rows.map(r => [r.warehouse_id, r]))); })
       .catch(e => { if (!controller.signal.aborted) setError(e.message); });
     return () => controller.abort();
-  }, [ids, warehouses, revision]);
+  }, [ids, sourceRevisions, revision]);
   const pending = Object.values(summaries).filter(s => s.pending).map(s => s.run_id).sort().join(',');
   useEffect(() => {
     if (!pending || !user?.isAdmin) return;

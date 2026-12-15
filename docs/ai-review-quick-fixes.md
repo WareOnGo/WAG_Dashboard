@@ -15,6 +15,18 @@ Uploader views show adjudicated outcomes on their own warehouses. Pending AI
 details and admin actions remain hidden. Identity/access changes discard loaded
 summaries and selections. Reviewed badges refresh after warehouse edits.
 
+The follow-up adversarial review ties Reviewed confirmation to the server-signed
+`review_revision` supplied with the displayed warehouse details. A later status
+response or background refresh cannot silently replace the confirmed snapshot.
+A conflict closes the confirmation and refreshes the dashboard. Deploy the
+matching backend first; older responses without this revision disable Reviewed.
+Status responses no longer include an alternate revision, so older dashboard
+clients also disable Reviewed until refreshed onto the matching frontend.
+The browser journey now reproduces an edit between loading details and loading
+status, and verifies that stamping is rejected before a refresh and retry.
+See the backend's `docs/ai-review-adversarial-review.md` for all findings and
+the final rollout verdict.
+
 Validation:
 
 ```sh
