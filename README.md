@@ -1,5 +1,7 @@
 # WAG Dashboard — Internal Frontend
 
+> **Deployment deferred on 18 December 2026.** Keep this warehouse retry branch off `main` until the team resolves the deletion risk and verifies the deployed API accepts `Idempotency-Key`. See the [follow-up checklist](https://github.com/WareOnGo/Dashboard_Backend/blob/codex/warehouse-retry-20261218/docs/form-rollout.md#deferred-warehouse-retry-release).
+
 The internal WareOnGo dashboard: browse and edit the warehouse master list, review
 inbound submissions, explore warehouses and points of interest on a map, draw micro-market
 polygons, log site visits, and generate PPTs, Last Mile Excel workbooks, and visit itineraries.
