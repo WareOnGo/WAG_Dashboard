@@ -58,17 +58,23 @@ it('discards a pending warehouse response even if access changes away and back',
 });
 
 it('does not recreate an itinerary from contact responses after a scope downgrade', async () => {
-  let complete;
-  warehouseService.getByIds.mockResolvedValue([foreign]);
-  warehouseService.getContactNumber.mockReturnValue(new Promise(resolve => { complete = resolve; }));
+  const lookup = Promise.withResolvers();
+  const contact = Promise.withResolvers();
+  warehouseService.getByIds.mockReturnValue(lookup.promise);
+  warehouseService.getContactNumber.mockReturnValue(contact.promise);
   const view = open();
   fireEvent.click(screen.getByRole('link', { name: /Itinerary/ }));
   fireEvent.change(screen.getByLabelText('Warehouse IDs (comma-separated)'), { target: { value: '124' } });
   fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Reveal itinerary contacts' }));
-  await waitFor(() => expect(warehouseService.getContactNumber).toHaveBeenCalled());
+  await act(async () => lookup.resolve([foreign]));
+  expect(warehouseService.getContactNumber).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Reveal itinerary contacts' }));
+  expect(warehouseService.getContactNumber).toHaveBeenCalledExactlyOnceWith(foreign.id, 'Site visit');
+
   view.rerender(element(own));
-  await act(async () => complete({ contactNumber: '919800000001' }));
+  await act(async () => contact.resolve({ contactNumber: '919800000001' }));
   expect(screen.queryByRole('dialog', { name: 'Visit Itinerary' })).not.toBeInTheDocument();
   expect(screen.queryByDisplayValue(/Restricted warehouse address/)).not.toBeInTheDocument();
+  expect(screen.queryByDisplayValue(/919800000001/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/919800000001/)).not.toBeInTheDocument();
 });

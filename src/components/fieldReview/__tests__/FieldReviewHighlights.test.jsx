@@ -213,11 +213,22 @@ it('immediately removes a bundled review-management link when reviewer access is
 });
 
 it('shows a retry when markers cannot load and highlights fields after recovery', async () => {
-  fieldReviewService.summaries.mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce(summary(['ratePerSqft']));
+  const initial = Promise.withResolvers();
+  const retry = Promise.withResolvers();
+  fieldReviewService.summaries.mockReturnValueOnce(initial.promise).mockReturnValueOnce(retry.promise);
   openView();
-  fireEvent.click(await screen.findByRole('button', { name: 'Retry field flags' }));
-  expect(await screen.findByLabelText('Rate per sq ft is flagged for review')).toBeInTheDocument();
+  await act(async () => initial.reject(new Error('Offline')));
+  expect(screen.getByText('Review flags could not be refreshed.')).toBeVisible();
+  expect(screen.queryByLabelText('Rate per sq ft is flagged for review')).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Retry field flags' }));
+  expect(fieldReviewService.summaries).toHaveBeenCalledTimes(2);
+  expect(fieldReviewService.summaries.mock.calls[1][0]).toEqual([warehouse.id]);
+  await act(async () => retry.resolve(summary(['ratePerSqft'])));
+  expect(screen.getByLabelText('Rate per sq ft is flagged for review')).toBeInTheDocument();
+  expect(screen.getByRole('note', { name: 'Rate per sq ft review note' })).toHaveTextContent('Check ratePerSqft.');
   expect(screen.queryByText('Review flags could not be refreshed.')).not.toBeInTheDocument();
+  expect(screen.queryByText('Retry field flags')).not.toBeInTheDocument();
 });
 
 it('removes closed flags and restores reopened flags after review updates', async () => {

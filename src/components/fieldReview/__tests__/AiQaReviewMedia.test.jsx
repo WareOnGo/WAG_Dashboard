@@ -43,7 +43,7 @@ beforeEach(() => {
   aiQaService.detail.mockResolvedValue(row());
 });
 
-it('reuses the whole-section checkbox, human styling, comments, gallery and ordinary confirmation', async () => {
+it('distinguishes a human media flag from an AI finding and blocks review without a comment', async () => {
   mount();
   const checkbox = await screen.findByRole('checkbox', { name: 'Flag Media section' });
   expect(checkbox).not.toBeChecked();
@@ -58,6 +58,19 @@ it('reuses the whole-section checkbox, human styling, comments, gallery and ordi
   reviewFlags();
   expect(screen.getByRole('alert')).toHaveTextContent('Add a comment to every selected field.');
   expect(screen.queryByRole('dialog', { name: 'Confirm flags for warehouse #3533' })).not.toBeInTheDocument();
+  expect(checkbox).toBeChecked();
+  expect(aiQaService.mutate).not.toHaveBeenCalled();
+  fireEvent.change(section.getByLabelText('Review comment for Media section'), { target: { value: 'Check the gallery.' } });
+  reviewFlags();
+  const dialog = await screen.findByRole('dialog', { name: 'Confirm flags for warehouse #3533' });
+  expect(within(dialog).getByText('Check the gallery.')).toBeInTheDocument();
+  expect(aiQaService.mutate).not.toHaveBeenCalled();
+});
+
+it('confirms the reviewed gallery and its revision alongside the AI finding exactly once', async () => {
+  mount();
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Flag Media section' }));
+  const section = within(document.querySelector('[data-review-field="media"]'));
   fireEvent.change(section.getByLabelText('Review comment for Media section'), { target: { value: 'Verify the photos and floor plan.' } });
   reviewFlags();
   const confirmation = within(await screen.findByRole('dialog', { name: 'Confirm flags for warehouse #3533' }));
@@ -81,9 +94,12 @@ it('reuses the whole-section checkbox, human styling, comments, gallery and ordi
       human: [{ field_key: 'media', note: 'Verify the photos and floor plan.', missed_rule_id: null, context_hash: media.context_hash }]
     }
   }));
-  await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Flag Media section' })).toBeDisabled());
-  expect(screen.getByRole('checkbox', { name: 'Flag Media section' })).toBeChecked();
-  expect(screen.getByLabelText('Review comment for Media section')).toHaveValue('Verify the photos and floor plan.');
+  const savedSection = () => within(document.querySelector('[data-review-field="media"]'));
+  const flag = () => savedSection().getByRole('checkbox', { name: 'Flag Media section' });
+  await waitFor(() => expect(flag()).toBeDisabled());
+  expect(flag()).toBeChecked();
+  expect(savedSection().getByLabelText('Review comment for Media section')).toHaveValue('Verify the photos and floor plan.');
+  expect(aiQaService.mutate).toHaveBeenCalledOnce();
 });
 
 it('preserves a stale media draft and offers reload without retrying assignment', async () => {

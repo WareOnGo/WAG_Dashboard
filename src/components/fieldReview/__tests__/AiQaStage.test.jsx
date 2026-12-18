@@ -41,11 +41,11 @@ vi.mock('../AiQaReviewDialog', () => ({
   )
 }));
 const onCountChange = vi.fn();
-function StageHarness() {
-  const [reviewerEmail, setReviewerEmail] = useState('');
+function StageHarness({ initialReviewer }) {
+  const [reviewerEmail, setReviewerEmail] = useState(initialReviewer);
   return <App><AiQaStage onCountChange={onCountChange} reviewerEmail={reviewerEmail} onReviewerChange={setReviewerEmail} /></App>;
 }
-const renderStage = () => render(<StageHarness />);
+const renderStage = (initialReviewer = '') => render(<StageHarness initialReviewer={initialReviewer} />);
 beforeEach(() => {
   Object.values(aiQaService).forEach(mock => mock.mockReset());
   warehouseService.getByIds.mockReset();
@@ -53,7 +53,13 @@ beforeEach(() => {
   aiQaService.config.mockResolvedValue({ registry: [], handoff_mode: 'FIELD_REVIEW' });
   aiQaService.runs.mockResolvedValue([{ id: 'inbox', warehouse_count: 2 }]);
   aiQaService.reviewers.mockResolvedValue([{ email: 'meera@wareongo.com', name: 'Meera Shah' }]);
-  aiQaService.list.mockResolvedValue({
+  aiQaService.list.mockResolvedValue(inbox());
+  aiQaService.summary.mockResolvedValue({ pending_warehouses: 2 });
+  warehouseService.getByIds.mockResolvedValue([{ id: 1 }, { id: 2 }]);
+});
+
+function inbox(total = 2) {
+  return {
     warehouses: [1, 2].map((id) => ({
       warehouse_id: id,
       run_id: 'run',
@@ -62,17 +68,14 @@ beforeEach(() => {
       candidates: [],
       checks: []
     })),
-    total: 2,
+    total,
     flagged_columns: 0,
     metrics: {}
-  });
-  aiQaService.summary.mockResolvedValue({ pending_warehouses: 2 });
-  warehouseService.getByIds.mockResolvedValue([{ id: 1 }, { id: 2 }]);
-});
+  };
+}
 
-it('filters pending AI reviews and opens history through stats while preserving admin and search filters', async () => {
-  const initial = await aiQaService.list();
-  aiQaService.list.mockClear().mockResolvedValue({ ...initial, total: 41 });
+it('returns to page one of pending reviews when the reviewer changes', async () => {
+  aiQaService.list.mockResolvedValue(inbox(41));
   renderStage();
   await screen.findByRole('heading', { name: 'Warehouse 1' });
   expect(screen.queryByRole('combobox', { name: 'AI review status' })).not.toBeInTheDocument();
@@ -83,8 +86,14 @@ it('filters pending AI reviews and opens history through stats while preserving 
   await waitFor(() => expect(aiQaService.list).toHaveBeenLastCalledWith('inbox', expect.any(AbortSignal), {
     page: 1, limit: 20, stage: 'AI_REVIEW', search: '', reviewerEmail: 'meera@wareongo.com'
   }));
+  expect(screen.getByText('1 active filter')).toBeInTheDocument();
+});
+
+it('keeps reviewer and search when opening history, and clears filters without leaving history', async () => {
+  renderStage('meera@wareongo.com');
+  await screen.findByRole('heading', { name: 'Warehouse 1' });
   fireEvent.change(screen.getByRole('textbox', { name: 'Search AI flags' }), { target: { value: 'Bhiwandi' } });
-  await waitFor(() => expect(aiQaService.list).toHaveBeenLastCalledWith('inbox', expect.any(AbortSignal), expect.objectContaining({ search: 'Bhiwandi' })));
+  await waitFor(() => expect(aiQaService.list).toHaveBeenLastCalledWith('inbox', expect.any(AbortSignal), expect.objectContaining({ stage: 'AI_REVIEW', reviewerEmail: 'meera@wareongo.com', search: 'Bhiwandi' })));
   fireEvent.click(screen.getByRole('button', { name: 'Review stats' }));
   const history = await screen.findByRole('dialog', { name: 'Review stats & history' });
   fireEvent.click(within(history).getByRole('button', { name: 'View review history' }));
