@@ -12,8 +12,15 @@ vi.mock('../AiQaStage', () => ({ default: () => <section aria-label="AI flags st
 vi.mock('../../CardView', () => ({ default: ({ warehouses }) => <div>{warehouses.map(w => <p key={w.id}>Warehouse #{w.id}</p>)}</div> }));
 vi.mock('../FieldReviewDialog', () => ({ default: ({ reviewId }) => <p>Opened review {reviewId}</p> }));
 const result = id => ({ data: [{ id: crypto.randomUUID(), warehouseId: id, warehouse: {}, flags: [], activeCount: 1 }], counts: {}, pagination: { total: 1, totalPages: 1 } });
+// Scope queries to the labelled input. Ant Design also puts the label on
+// its wrapper, and computing every combobox name in the panel is expensive.
+function filterInput(label, scope = screen) {
+  const input = scope.getByLabelText(label, { selector: 'input' });
+  expect(input).toHaveRole('combobox');
+  return input;
+}
 function openFilters() {
-  const button = screen.getByRole('button', { name: 'Filters', exact: true });
+  const button = screen.getByLabelText('Filters', { selector: 'button' });
   if (button.getAttribute('aria-expanded') !== 'true') fireEvent.click(button);
 }
 const tree = (user, entries = ['/field-reviews']) => <MemoryRouter initialEntries={entries}><AuthContext.Provider value={{ user }}><App><FieldReviewQueue /></App></AuthContext.Provider></MemoryRouter>;
@@ -127,14 +134,14 @@ it('combines admin and assignee filters with the existing stages and resets pagi
   fireEvent.click(screen.getByTitle('2'));
   await waitFor(() => expect(fieldReviewService.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }), expect.any(AbortSignal)));
   openFilters();
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Filter by admin or reviewer' }));
+  fireEvent.mouseDown(filterInput('Filter by admin or reviewer'));
   fireEvent.click(await screen.findByText('Meera Shah (meera@wareongo.com)'));
   await waitFor(() => expect(fieldReviewService.list).toHaveBeenLastCalledWith({
     view: 'all', page: 1, limit: 20, search: 'Bhiwandi', reviewerEmail: 'meera@wareongo.com'
   }, expect.any(AbortSignal)));
   expect(fieldReviewService.reviewers).toHaveBeenCalledTimes(1);
   openFilters();
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Filter by assignee' }));
+  fireEvent.mouseDown(filterInput('Filter by assignee'));
   fireEvent.click(await screen.findByText('Employee One'));
   await waitFor(() => expect(fieldReviewService.list).toHaveBeenLastCalledWith({
     view: 'all', page: 1, limit: 20, search: 'Bhiwandi', assigneeId: 2, reviewerEmail: 'meera@wareongo.com'
@@ -161,7 +168,7 @@ it('explains an empty admin-filtered queue', async () => {
   await screen.findByText('No warehouses in this review queue.');
   openFilters();
   expect(screen.getByText('Flagged by', { exact: true })).toBeInTheDocument();
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Filter by admin or reviewer' }));
+  fireEvent.mouseDown(filterInput('Filter by admin or reviewer'));
   fireEvent.click(await screen.findByText('Meera Shah (meera@wareongo.com)'));
   await waitFor(() => expect(fieldReviewService.list).toHaveBeenLastCalledWith({
     view: 'verify', page: 1, limit: 20, reviewerEmail: 'meera@wareongo.com'
@@ -178,8 +185,8 @@ it('gives reviewers the management queue and resets it when reviewer access is r
   expect(screen.getByRole('heading', { name: 'Flag Review Queue' })).toBeInTheDocument();
   expect(screen.getByText('Reviewer view')).toBeInTheDocument();
   openFilters();
-  expect(screen.getByRole('combobox', { name: 'Filter by assignee' })).toBeInTheDocument();
-  expect(screen.getByRole('combobox', { name: 'Filter by admin or reviewer' })).toBeInTheDocument();
+  filterInput('Filter by assignee');
+  filterInput('Filter by admin or reviewer');
   await waitFor(() => expect(fieldReviewService.list).toHaveBeenCalledWith(
     expect.objectContaining({ view: 'verify' }), expect.any(AbortSignal)));
   const oldSignal = fieldReviewService.list.mock.calls[0][1];
@@ -222,7 +229,7 @@ it('clears an admin-only filter through the shared filter panel reset', async ()
   render(tree({ email: 'admin@wareongo.com', isAdmin: true }));
   await screen.findByText('Warehouse #4821');
   openFilters();
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Filter by admin or reviewer' }));
+  fireEvent.mouseDown(filterInput('Filter by admin or reviewer'));
   fireEvent.click(await screen.findByText('Meera Shah (meera@wareongo.com)'));
   await waitFor(() => expect(fieldReviewService.list).toHaveBeenLastCalledWith(expect.objectContaining({ reviewerEmail: 'meera@wareongo.com' }), expect.any(AbortSignal)));
   openFilters();
@@ -239,16 +246,16 @@ it('shares entered-by and sender filters across stage changes and displays stage
   render(tree({ email: 'admin@wareongo.com', isAdmin: true }));
   await screen.findByText('Warehouse #4821');
   openFilters();
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Entered by' }));
+  fireEvent.mouseDown(filterInput('Entered by'));
   expect(screen.getByText('Loading employees…')).toBeInTheDocument();
   pending.resolve({ employees: [{ value: 'prem@example.com', label: 'Prem' }], senders: [{ value: 'nihas@example.com', label: 'Nihas' }] });
   fireEvent.click(await screen.findByText('Prem'));
   openFilters();
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Sent for review by' }));
+  fireEvent.mouseDown(filterInput('Sent for review by'));
   fireEvent.click(await screen.findByText('Nihas'));
   await waitFor(() => expect(fieldReviewService.list).toHaveBeenLastCalledWith(expect.objectContaining({ enteredBy: 'prem@example.com', sentBy: 'nihas@example.com' }), expect.any(AbortSignal)));
   openFilters();
-  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Review stage' }));
+  fireEvent.mouseDown(filterInput('Review stage'));
   fireEvent.click(await screen.findByText('Dismissed (3)'));
   expect(await screen.findByRole('region', { name: 'AI flags stage' })).toBeInTheDocument();
   await waitFor(() => expect(aiQaService.stageCounts).toHaveBeenLastCalledWith(expect.objectContaining({ enteredBy: 'prem@example.com', sentBy: 'nihas@example.com' }), expect.any(AbortSignal)));
@@ -262,8 +269,8 @@ it.each([{ isAdmin: true }, { isReviewer: true }])('keeps review-stage and owner
   expect(aiQaService.options).not.toHaveBeenCalled();
   openFilters();
   const panel = screen.getByRole('region', { name: 'Warehouse filters' });
-  expect(within(panel).getByRole('combobox', { name: 'Review stage' })).toBeInTheDocument();
-  expect(within(panel).getByRole('combobox', { name: 'Entered by' })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Filters', exact: true }));
+  filterInput('Review stage', within(panel));
+  filterInput('Entered by', within(panel));
+  fireEvent.click(screen.getByLabelText('Filters', { selector: 'button' }));
   expect(screen.queryByRole('combobox', { name: 'Review stage' })).not.toBeInTheDocument();
 });

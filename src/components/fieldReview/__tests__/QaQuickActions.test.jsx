@@ -46,6 +46,19 @@ it('opens Run QA empty, previews the unique ID count and displays the skipped ID
   fireEvent.click(screen.getByText('Not PEB (1)'));
   expect(screen.getByText('WH2')).toBeInTheDocument();
 });
+it('blocks sending the previous IDs after an upload fails until they are checked again', async () => {
+  aiQaService.importIds.mockRejectedValue(new Error('Invalid file.'));
+  render(wrap(<SendQaDialog open onClose={() => {}} />));
+  const ids = screen.getByLabelText('Warehouse IDs');
+  fireEvent.change(ids, { target: { value: '101' } });
+  const file = new File(['id\n1e2'], 'ids.csv', { type: 'text/csv' });
+  fireEvent.change(screen.getByLabelText('Upload warehouse IDs'), { target: { files: [file] } });
+  expect(await screen.findByText(/Invalid file/)).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Run QA' })).toBeDisabled();
+  expect(aiQaService.createRun).not.toHaveBeenCalled();
+  fireEvent.change(ids, { target: { value: '102' } });
+  expect(screen.getByRole('button', { name: 'Run QA' })).toBeEnabled();
+});
 it('retries only the failed chunk and retains the original successful-send summary', async () => {
   const ids = Array.from({ length: 101 }, (_, index) => index + 1);
   aiQaService.createRun.mockResolvedValueOnce({ summary: { sent: ids.slice(0, 100) } })

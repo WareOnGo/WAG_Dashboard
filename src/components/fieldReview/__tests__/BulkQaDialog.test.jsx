@@ -109,6 +109,17 @@ it('previews only the visible bulk selection and describes it before anything is
   expect(aiQaService.preview).toHaveBeenCalledWith({ city: 'Bhiwandi' });
   expect(aiQaService.send).not.toHaveBeenCalled();
 });
+it('does not approve a new version loaded behind an open confirmation', async () => {
+  aiQaService.resolve.mockResolvedValue({ succeeded: [1], failed: [] });
+  const dialog = version => <App><BulkResolveDialog action="approve" rows={[{ warehouse_id: 1, run_id: 'run', version }]} onSaved={vi.fn()} onClose={vi.fn()} /></App>;
+  const { rerender } = render(dialog(2));
+  fireEvent.change(screen.getByLabelText('Bulk review comment'), { target: { value: 'Looks good.' } });
+  rerender(dialog(3));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm approval' }));
+  await waitFor(() => expect(aiQaService.resolve).toHaveBeenCalledWith(expect.objectContaining({
+    items: [{ warehouse_id: 1, run_id: 'run', expected_version: 2 }],
+  })));
+});
 it('keeps bulk conflicts visible, requires a reason and submits the selected versions', async () => {
   aiQaService.resolve.mockResolvedValue({ succeeded: [1], failed: [{ warehouse_id: 2, message: 'Review changed.' }] });
   const onSaved = vi.fn(), onClose = vi.fn();
@@ -122,4 +133,7 @@ it('keeps bulk conflicts visible, requires a reason and submits the selected ver
   expect(await screen.findByText('1 completed. WH2: Review changed.')).toBeInTheDocument();
   expect(aiQaService.resolve).toHaveBeenCalledWith({ action: 'dismiss', reason: 'NOT_ACTIONABLE', note: 'Checked the source.', items: rows.map(row => ({ run_id: 'run', warehouse_id: row.warehouse_id, expected_version: row.version })) });
   expect(onSaved).toHaveBeenCalledTimes(1); expect(onClose).not.toHaveBeenCalled();
+  expect(screen.queryByRole('button', { name: 'Confirm dismissal' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  expect(onClose).toHaveBeenCalledTimes(1); expect(aiQaService.resolve).toHaveBeenCalledTimes(1);
 });

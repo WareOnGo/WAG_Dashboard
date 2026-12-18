@@ -73,17 +73,19 @@ beforeEach(() => {
 it.each([
   { isAdmin: true }, { isReviewer: true },
 ])('keeps review filters inside Filters for authorized users: %j', async role => {
+  warehouseService.list.mockResolvedValue(page([mockWarehouses[0]]));
   open({ ...auth, user: { ...role, email: 'reviewer@example.com', capabilities: { DASHBOARD: true, WAREHOUSE_VIEW_OWN: true, WAREHOUSE_VIEW_ALL: true } } });
   await loaded();
-  expect(screen.queryByRole('combobox', { name: 'Entered by' })).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Entered by')).not.toBeInTheDocument();
   expect(aiQaService.options).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Filters', exact: true }));
+  const toggle = screen.getByRole('button', { name: 'Filters' });
+  fireEvent.click(toggle);
   const panel = screen.getByRole('region', { name: 'Warehouse filters' });
-  expect(within(panel).getByRole('combobox', { name: 'Entered by' })).toBeInTheDocument();
-  expect(within(panel).getByRole('combobox', { name: 'Reviewed status' })).toBeInTheDocument();
+  expect(within(panel).getByLabelText('Entered by', { selector: 'input' })).toHaveRole('combobox');
+  expect(within(panel).getByLabelText('Reviewed status', { selector: 'input' })).toHaveRole('combobox');
   await waitFor(() => expect(aiQaService.options).toHaveBeenCalledTimes(1));
-  fireEvent.click(screen.getByRole('button', { name: 'Filters', exact: true }));
-  expect(screen.queryByRole('combobox', { name: 'Entered by' })).not.toBeInTheDocument();
+  fireEvent.click(toggle);
+  expect(screen.queryByLabelText('Entered by')).not.toBeInTheDocument();
 });
 
 it('hides review controls from ordinary dashboard users and makes no AI-summary request', async () => {

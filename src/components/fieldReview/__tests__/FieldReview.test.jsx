@@ -100,6 +100,9 @@ function review(admin = false, patch = {}) {
 }
 beforeEach(() => {
   vi.clearAllMocks();
+  // A cancelled dialog can leave a one-shot response queued. Discard it
+  // before another case mounts a dialog under a different identity.
+  Object.values(fieldReviewService).forEach(method => method.mockReset());
   fieldReviewService.summaries.mockResolvedValue([]);
 });
 

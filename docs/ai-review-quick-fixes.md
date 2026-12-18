@@ -17,7 +17,11 @@ finishes. Retry and Resume remain available if a request fails.
 Selecting reviews shows a pill at the bottom of the viewport with the count,
 Approve, Dismiss and a clear selection button. The pill stays visible during
 scrolling and moves below the last card when the user reaches the end. Both
-decisions still require confirmation.
+decisions require a comment and confirmation. The confirmation preserves the
+selected versions across background refreshes. A conflict receipt identifies
+the affected warehouses so the admin can reopen them before deciding again.
+After an invalid file upload, sending stays disabled until the admin edits the
+IDs or chooses a valid file.
 
 AI review controls, summaries, Reviewed chips and shared review filters are
 visible only to admins and reviewers. Ordinary uploaders make no AI-summary
@@ -79,3 +83,16 @@ and fixture AI inference, including an employee browser session and mobile
 overflow checks. It writes desktop/mobile screenshots and cleans up its schema.
 The coverage suite allows 30 seconds per expensive jsdom interaction; assertion
 timeouts and coverage thresholds are unchanged.
+
+## Release checks on 18 December 2026
+
+All 74 frontend test files passed the final full coverage run. Of 870 tests,
+868 passed and two existing session refresh cases on main remain marked as
+expected failures. Those cases cover clearing a rejected credential and a
+sign-out during refresh. The first run under heavy load had timeouts and
+follow-on failures. The rerun used the same limits after narrowing the filter
+queries and isolating one-shot mock responses between tests.
+
+Lint, the production build and all 25 Chromium tests passed with backend
+`31cc5f0`. The browser tests use disposable PostGIS and simulated inference.
+The deployed worker and real model still need a small authorized smoke test.

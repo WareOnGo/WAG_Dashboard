@@ -21,6 +21,15 @@ it('manual processing uses the admin client with a timeout that accommodates bou
   );
 });
 
+it('allows time for bulk freshness checks and retries an interrupted decision with the same ID', async () => {
+  apiClient.post.mockRejectedValueOnce(new Error('Timeout')).mockResolvedValue({ data: { succeeded: [1], failed: [] } });
+  const decision = { action: 'approve', note: 'Checked', items: [{ run_id: 'run', warehouse_id: 1, expected_version: 2 }] };
+  await expect(service.resolve(decision)).rejects.toThrow('Timeout');
+  await service.resolve(decision);
+  expect(apiClient.post.mock.calls[1]).toEqual(['/ai-qa/bulk/resolve',
+    { ...decision, request_id: apiClient.post.mock.calls[0][1].request_id }, { signal: undefined, timeout: 105000 }]);
+});
+
 it('clears only the review stamp version that the admin confirmed', async () => {
   apiClient.post.mockResolvedValue({ data: { reviewed: null } });
   expect(await service.clearStamp(603, 'a'.repeat(32))).toEqual({ reviewed: null });
