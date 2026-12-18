@@ -403,7 +403,8 @@ it('ignores a late flagging setup from a different admin identity', async () => 
 it('groups the manual and AI actions in warehouse details and keeps their handlers separate', async () => {
   const open = vi.fn();
   const ai = { isAdmin: true, summaries: { [warehouse.id]: { review: { stage: 'AI_REVIEW', flag_count: 1 } } }, open };
-  fieldReviewService.setup.mockResolvedValue({ fields: [], assignees: people, activeFields: [] });
+  let finishSetup;
+  fieldReviewService.setup.mockImplementationOnce(() => new Promise(resolve => { finishSetup = resolve; }));
   mount(<AiReviewContext.Provider value={ai}>
     <WarehouseDetailsModal visible warehouse={warehouse} onClose={() => {}} />
   </AiReviewContext.Provider>, true);
@@ -412,7 +413,9 @@ it('groups the manual and AI actions in warehouse details and keeps their handle
   expect(open).toHaveBeenCalledWith(warehouse);
   expect(fieldReviewService.setup).not.toHaveBeenCalled();
   fireEvent.click(actions.getByRole('button', { name: 'Flag for review (beta)' }));
-  expect(await actions.findByRole('button', { name: 'Cancel flagging' })).toBeEnabled();
+  expect(fieldReviewService.setup).toHaveBeenCalledWith(warehouse.id);
+  await act(async () => finishSetup({ fields: [], assignees: people, activeFields: [] }));
+  expect(actions.getByRole('button', { name: 'Cancel flagging' })).toBeEnabled();
   expect(actions.getByRole('button', { name: 'Review flags' })).toBeDisabled();
   expect(open).toHaveBeenCalledTimes(1);
 });
