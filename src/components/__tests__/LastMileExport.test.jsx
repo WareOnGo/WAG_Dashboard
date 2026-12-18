@@ -283,15 +283,40 @@ describe('dashboard export wiring', () => {
     expect(document.querySelector('.ant-modal-wrap').style.display).toBe('none');
   });
 
-  it('keeps Excel configuration available for retry when generation fails', async () => {
+  it('retries a failed workbook with the same warehouse, requirement and selected photo', async () => {
     const user = userEvent.setup();
-    exports.generateLastMileExcel.mockRejectedValueOnce(new Error('Workbook failed'));
+    const generate = exports.generateLastMileExcel
+      .mockRejectedValueOnce(new Error('Workbook failed'))
+      .mockResolvedValueOnce(undefined);
     const error = vi.spyOn(message, 'error');
-    await openExport(user);
-    await selectFormat(user);
-    await user.click(screen.getByRole('button', { name: 'Generate Excel' }));
-    await waitFor(() => expect(error).toHaveBeenCalledWith('Workbook failed'));
-    expect(screen.getByRole('button', { name: 'Generate Excel' })).toBeInTheDocument();
-    error.mockRestore();
+    const requirement = 'Indore - 25,000 sft';
+    const expected = expect.objectContaining({
+      ids: '1',
+      customDetails: { clientName: 'Last Mile', clientRequirement: requirement },
+      selectedImages: { 1: [photos[1]] },
+    });
+    const generateButton = () => screen.getByText('Generate Excel').closest('button');
+    try {
+      await openExport(user);
+      await selectFormat(user);
+      fireEvent.change(screen.getByPlaceholderText(/Nelamangala/), { target: { value: requirement } });
+      fireEvent.click(screen.getAllByAltText('Warehouse')[1]);
+      fireEvent.click(generateButton());
+      await waitFor(() => expect(error).toHaveBeenCalledWith('Workbook failed'));
+      expect(generate).toHaveBeenCalledTimes(1);
+      expect(generate).toHaveBeenNthCalledWith(1, expected);
+      const details = screen.getByDisplayValue(requirement);
+      expect(details).toBeVisible();
+      const retry = generateButton();
+      expect(retry).toBeVisible();
+      expect(retry).toBeEnabled();
+
+      fireEvent.click(retry);
+      await waitFor(() => expect(details).not.toBeVisible());
+      expect(generate).toHaveBeenCalledTimes(2);
+      expect(generate).toHaveBeenNthCalledWith(2, expected);
+    } finally {
+      error.mockRestore();
+    }
   });
 });

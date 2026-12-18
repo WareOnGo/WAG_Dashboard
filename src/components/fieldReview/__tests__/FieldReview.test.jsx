@@ -992,13 +992,17 @@ it.each([false, true])('flags only the complete media section in the existing Vi
   fieldReviewService.setup.mockResolvedValue({ fields: [section], assignees: people, defaultAssigneeId: 2, activeFields: [] });
   fieldReviewService.create.mockResolvedValue({});
   mount(<WarehouseDetailsModal visible warehouse={{ ...warehouse, media }} onClose={() => {}} />, true);
-  fireEvent.click(screen.getByRole('button', { name: 'Flag for review (beta)' }));
-  fireEvent.click(await screen.findByRole('checkbox', { name: 'Flag Media section', exact: true }));
-  expect(screen.getAllByRole('checkbox', { name: /^Flag / })).toHaveLength(1);
-  expect(screen.queryByRole('checkbox', { name: /Flag (Image|Video|Document)/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByText('Flag for review (beta)').closest('button'));
+  // An individual photo, video or document must never be a separate flag.
+  const flags = await screen.findAllByRole('checkbox', { name: /^Flag / });
+  expect(flags).toHaveLength(1);
+  expect(flags[0]).toHaveAccessibleName('Flag Media section');
+  fireEvent.click(flags[0]);
+  expect(flags[0]).toBeChecked();
   fireEvent.change(screen.getByLabelText('Review comment for Media section'), { target: { value: 'Add missing site photos.' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Review flags' }));
+  fireEvent.click(screen.getByText('Review flags').closest('button'));
   const summary = await screen.findByRole('dialog', { name: 'Confirm flags for warehouse #4821' });
+  expect(fieldReviewService.create).not.toHaveBeenCalled();
   if (empty) expect(within(summary).getByText('No media uploaded')).toBeInTheDocument();
   else {
     expect(within(summary).getAllByRole('img', { name: 'front.jpg' })).toHaveLength(1);
@@ -1008,6 +1012,7 @@ it.each([false, true])('flags only the complete media section in the existing Vi
   await waitFor(() => expect(fieldReviewService.create).toHaveBeenCalledWith({ warehouseId: 4821, assigneeId: 2,
     fields: [{ key: 'media', comment: 'Add missing site photos.' }],
   }));
+  expect(fieldReviewService.create).toHaveBeenCalledOnce();
 });
 
 it('lets an employee edit the proposed gallery while retaining the live media in All details', async () => {
