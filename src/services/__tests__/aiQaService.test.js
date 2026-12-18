@@ -21,6 +21,13 @@ it('manual processing uses the admin client with a timeout that accommodates bou
   );
 });
 
+it('clears only the review stamp version that the admin confirmed', async () => {
+  apiClient.post.mockResolvedValue({ data: { reviewed: null } });
+  expect(await service.clearStamp(603, 'a'.repeat(32))).toEqual({ reviewed: null });
+  expect(apiClient.post).toHaveBeenCalledWith('/ai-qa/warehouses/603/reviewed/clear',
+    { expected_version: 'a'.repeat(32) }, { signal: undefined });
+});
+
 it('a lost batch response reuses its operation ID and a changed admin receives a separate ID', async () => {
   apiClient.post
     .mockRejectedValueOnce(new Error('Transport interrupted'))

@@ -116,22 +116,18 @@ export default function useFieldReviewCreation({ warehouse, visible, onClose, en
       if (current === request.current) setSaving(false);
     }
   };
-  const toolbar = canCreate ? (
-    <div className="fr-create-toolbar">
-      {setup ? (
-        <>
-          <Button onClick={cancel}>Cancel flagging</Button>
-          <Button type="primary" disabled={!selected.length} onClick={review}>
-            Review flags
-          </Button>
-        </>
-      ) : (
-        <Button icon={<FlagOutlined aria-hidden="true" />} loading={loading} onClick={start}>
-          Flag for review (beta)
-        </Button>
-      )}
-    </div>
-  ) : null;
+  const actions = canCreate && (setup ? (
+    <>
+      <Button onClick={cancel}>Cancel flagging</Button>
+      <Button type="primary" disabled={!selected.length} onClick={review}>
+        Review flags
+      </Button>
+    </>
+  ) : (
+    <Button icon={<FlagOutlined aria-hidden="true" />} loading={loading} onClick={start}>
+      Flag for review (beta)
+    </Button>
+  ));
   const banner = canCreate ? (
     <>
       {setup && <div className="fr-create-help">
@@ -194,7 +190,7 @@ export default function useFieldReviewCreation({ warehouse, visible, onClose, en
       />
     ) : null;
   return {
-    toolbar,
+    actions,
     banner,
     summary,
     onClose: canCreate ? close : onClose,

@@ -50,6 +50,7 @@ export const aiQaService = {
   resolve: body => write('/bulk/resolve', body),
   summaries: (ids, signal) => request('/warehouse-summaries', { params: { ids: ids.join(',') }, signal }),
   stamp: (id, revision) => request('/warehouses/' + id + '/reviewed', { body: { expected_revision: revision } }),
+  clearStamp: (id, version) => request('/warehouses/' + id + '/reviewed/clear', { body: { expected_version: version } }),
   summary: (signal, params) => request('/summary', { signal, params }),
   reviewers: (run, signal) => request(runPath(run) + '/reviewers', { signal }),
   config: (signal) => request('/config', { signal }),

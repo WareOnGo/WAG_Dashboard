@@ -12,6 +12,10 @@ vi.mock('../AiQaStage', () => ({ default: () => <section aria-label="AI flags st
 vi.mock('../../CardView', () => ({ default: ({ warehouses }) => <div>{warehouses.map(w => <p key={w.id}>Warehouse #{w.id}</p>)}</div> }));
 vi.mock('../FieldReviewDialog', () => ({ default: ({ reviewId }) => <p>Opened review {reviewId}</p> }));
 const result = id => ({ data: [{ id: crypto.randomUUID(), warehouseId: id, warehouse: {}, flags: [], activeCount: 1 }], counts: {}, pagination: { total: 1, totalPages: 1 } });
+function openFilters() {
+  const button = screen.getByRole('button', { name: 'Filters', exact: true });
+  if (button.getAttribute('aria-expanded') !== 'true') fireEvent.click(button);
+}
 const tree = (user, entries = ['/field-reviews']) => <MemoryRouter initialEntries={entries}><AuthContext.Provider value={{ user }}><App><FieldReviewQueue /></App></AuthContext.Provider></MemoryRouter>;
 beforeEach(() => {
   fieldReviewService.list.mockReset();
@@ -80,7 +84,7 @@ it('filters the server queue, resets pagination and preserves the selected revie
   fireEvent.click(screen.getByTitle('2'));
   await waitFor(() => expect(fieldReviewService.list).toHaveBeenLastCalledWith(
     expect.objectContaining({ page: 2, limit: 20 }), expect.any(AbortSignal)));
-  fireEvent.click(screen.getByRole('button', { name: 'Filters', exact: true }));
+  openFilters();
   fireEvent.change(screen.getByLabelText('City', { exact: true }), { target: { value: 'Bhiwandi' } });
   await waitFor(() => expect(fieldReviewService.list).toHaveBeenLastCalledWith(
     expect.objectContaining({ page: 1, city: 'Bhiwandi' }), expect.any(AbortSignal)));
@@ -106,7 +110,7 @@ it('discards filter suggestions and pending responses when warehouse access narr
   expect(previousSignal.aborted).toBe(true);
   await act(async () => finishOld({ ...result(4821), filterOptions: [{ city: 'Restricted city', state: 'Restricted state' }] }));
   expect(screen.queryByText('Warehouse #4821')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Filters', exact: true }));
+  openFilters();
   fireEvent.focus(screen.getByLabelText('City', { exact: true }));
   expect(screen.queryByText('Restricted city')).not.toBeInTheDocument();
 });
@@ -122,12 +126,14 @@ it('combines admin and assignee filters with the existing stages and resets pagi
   await waitFor(() => expect(fieldReviewService.list).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'Bhiwandi' }), expect.any(AbortSignal)));
   fireEvent.click(screen.getByTitle('2'));
   await waitFor(() => expect(fieldReviewService.list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }), expect.any(AbortSignal)));
+  openFilters();
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Filter by admin or reviewer' }));
   fireEvent.click(await screen.findByText('Meera Shah (meera@wareongo.com)'));
   await waitFor(() => expect(fieldReviewService.list).toHaveBeenLastCalledWith({
     view: 'all', page: 1, limit: 20, search: 'Bhiwandi', reviewerEmail: 'meera@wareongo.com'
   }, expect.any(AbortSignal)));
   expect(fieldReviewService.reviewers).toHaveBeenCalledTimes(1);
+  openFilters();
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Filter by assignee' }));
   fireEvent.click(await screen.findByText('Employee One'));
   await waitFor(() => expect(fieldReviewService.list).toHaveBeenLastCalledWith({
@@ -141,7 +147,7 @@ it('combines admin and assignee filters with the existing stages and resets pagi
   expect(screen.getByText('3 active filters')).toBeInTheDocument();
   expect(fieldReviewService.reviewers).toHaveBeenCalledTimes(2);
   expect(fieldReviewService.reviewers).toHaveBeenLastCalledWith({ assigneeId: 2 }, expect.any(AbortSignal));
-  fireEvent.click(screen.getByRole('button', { name: 'Clear All Filters' }));
+  fireEvent.click(within(screen.getByLabelText('Applied filters')).getByRole('button', { name: 'Clear All Filters' }));
   await waitFor(() => expect(fieldReviewService.list).toHaveBeenLastCalledWith({
     view: 'previous', page: 1, limit: 20
   }, expect.any(AbortSignal)));
@@ -153,6 +159,7 @@ it('explains an empty admin-filtered queue', async () => {
   fieldReviewService.list.mockResolvedValue({ data: [], counts: {}, pagination: { total: 0, totalPages: 0 } });
   render(tree({ email: 'reviewer@wareongo.com', isReviewer: true }));
   await screen.findByText('No warehouses in this review queue.');
+  openFilters();
   expect(screen.getByText('Flagged by', { exact: true })).toBeInTheDocument();
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Filter by admin or reviewer' }));
   fireEvent.click(await screen.findByText('Meera Shah (meera@wareongo.com)'));
@@ -170,6 +177,7 @@ it('gives reviewers the management queue and resets it when reviewer access is r
   const { rerender } = render(tree(user));
   expect(screen.getByRole('heading', { name: 'Flag Review Queue' })).toBeInTheDocument();
   expect(screen.getByText('Reviewer view')).toBeInTheDocument();
+  openFilters();
   expect(screen.getByRole('combobox', { name: 'Filter by assignee' })).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: 'Filter by admin or reviewer' })).toBeInTheDocument();
   await waitFor(() => expect(fieldReviewService.list).toHaveBeenCalledWith(
@@ -213,10 +221,11 @@ it('clears an admin-only filter through the shared filter panel reset', async ()
   fieldReviewService.list.mockResolvedValue(result(4821));
   render(tree({ email: 'admin@wareongo.com', isAdmin: true }));
   await screen.findByText('Warehouse #4821');
+  openFilters();
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Filter by admin or reviewer' }));
   fireEvent.click(await screen.findByText('Meera Shah (meera@wareongo.com)'));
   await waitFor(() => expect(fieldReviewService.list).toHaveBeenLastCalledWith(expect.objectContaining({ reviewerEmail: 'meera@wareongo.com' }), expect.any(AbortSignal)));
-  fireEvent.click(screen.getByRole('button', { name: 'Filters', exact: true }));
+  openFilters();
   const reset = within(screen.getByRole('region', { name: 'Warehouse filters' })).getByRole('button', { name: 'Clear All Filters' });
   expect(reset).toBeEnabled();
   fireEvent.click(reset);
@@ -225,15 +234,36 @@ it('clears an admin-only filter through the shared filter panel reset', async ()
 
 it('shares entered-by and sender filters across stage changes and displays stage counts', async () => {
   fieldReviewService.list.mockResolvedValue(result(4821));
+  const pending = Promise.withResolvers();
+  aiQaService.options.mockReturnValueOnce(pending.promise);
   render(tree({ email: 'admin@wareongo.com', isAdmin: true }));
   await screen.findByText('Warehouse #4821');
+  openFilters();
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Entered by' }));
+  expect(screen.getByText('Loading employees…')).toBeInTheDocument();
+  pending.resolve({ employees: [{ value: 'prem@example.com', label: 'Prem' }], senders: [{ value: 'nihas@example.com', label: 'Nihas' }] });
   fireEvent.click(await screen.findByText('Prem'));
+  openFilters();
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Sent for review by' }));
   fireEvent.click(await screen.findByText('Nihas'));
   await waitFor(() => expect(fieldReviewService.list).toHaveBeenLastCalledWith(expect.objectContaining({ enteredBy: 'prem@example.com', sentBy: 'nihas@example.com' }), expect.any(AbortSignal)));
+  openFilters();
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Review stage' }));
   fireEvent.click(await screen.findByText('Dismissed (3)'));
   expect(await screen.findByRole('region', { name: 'AI flags stage' })).toBeInTheDocument();
   await waitFor(() => expect(aiQaService.stageCounts).toHaveBeenLastCalledWith(expect.objectContaining({ enteredBy: 'prem@example.com', sentBy: 'nihas@example.com' }), expect.any(AbortSignal)));
+});
+
+it.each([{ isAdmin: true }, { isReviewer: true }])('keeps review-stage and ownership controls inside Filters: %j', async role => {
+  fieldReviewService.list.mockResolvedValue(result(4821));
+  render(tree({ email: 'reviewer@example.com', ...role }, ['/field-reviews?stage=employee']));
+  await screen.findByText('Warehouse #4821');
+  expect(screen.queryByRole('combobox', { name: 'Review stage' })).not.toBeInTheDocument();
+  expect(aiQaService.options).not.toHaveBeenCalled();
+  openFilters();
+  const panel = screen.getByRole('region', { name: 'Warehouse filters' });
+  expect(within(panel).getByRole('combobox', { name: 'Review stage' })).toBeInTheDocument();
+  expect(within(panel).getByRole('combobox', { name: 'Entered by' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Filters', exact: true }));
+  expect(screen.queryByRole('combobox', { name: 'Review stage' })).not.toBeInTheDocument();
 });

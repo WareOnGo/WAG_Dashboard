@@ -1,0 +1,36 @@
+.reviewed-chip-wrapper { display: inline-flex; min-width: 0; }
+
+.reviewed-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-control, #68729a);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary, #a9b1d6);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.reviewed-chip--reviewed {
+  color: var(--success-color, #9ece6a);
+  border-color: currentColor;
+  background: rgba(158, 206, 106, 0.08);
+}
+
+button.reviewed-chip { cursor: pointer; }
+button.reviewed-chip:disabled { opacity: 0.6; cursor: default; }
+button.reviewed-chip:not(:disabled):hover { border-color: var(--accent-primary, #bb9af7); }
+button.reviewed-chip:focus-visible { outline: 2px solid var(--accent-primary, #bb9af7); outline-offset: 3px; }
+
+@media (max-width: 767px) {
+  .reviewed-chip { min-height: 44px; }
+}

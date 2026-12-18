@@ -171,6 +171,20 @@ function ReviewQueueContent({ user }) {
   const filterButton = <Button icon={<FilterOutlined />} aria-label="Filters" aria-expanded={filtersVisible}
     aria-controls="field-review-filters" onClick={() => setFiltersVisible(value => !value)}
     type={filtersVisible ? 'primary' : 'default'} size={isMobile ? 'small' : 'middle'}>Filters</Button>;
+  const sharedReviewFilters = canReview ? <ReviewQueueFilters filters={filters} includeAiStages={canUseAi}
+    defaultStage={view === 'ai' ? 'AI_REVIEW' : ['employee', 'verify', 'previous'].includes(view) ? view : undefined}
+    onStageChange={stage => { setView(['employee', 'verify', 'previous'].includes(stage) ? stage : canUseAi ? 'ai' : 'all'); }} /> : null;
+  const manualReviewFilters = canReview ? <>
+    {sharedReviewFilters}
+    <div className="fr-queue-review-filters">
+      <div className="fr-queue-review-filter"><label>Sort reviews</label><Select aria-label="Sort reviews" value={sort} onChange={setSort} options={[
+        ['oldest', 'Oldest first'], ['newest', 'Newest first'], ['most_flags', 'Most flags'], ['least_flags', 'Least flags']
+      ].map(([value, label]) => ({ value, label }))} /></div>
+      <EmployeeFilter value={assignee} onChange={setAssignee} options={result.assignees?.map(person => ({ value: person.id, label: person.name })) || []} />
+      <ReviewAdminFilter label={adminLabel} value={reviewerEmail} onChange={setReviewerEmail} reviewers={reviewers} loading={reviewersLoading} />
+    </div>
+    {reviewersError && <Alert role="alert" type="error" showIcon message={`Admin suggestions unavailable: ${reviewersError}`} action={<Button onClick={refresh}>Retry suggestions</Button>} />}
+  </> : null;
   const changePage = (nextPage, nextSize) => {
     setPage(nextSize === pageSize ? nextPage : 1);
     setPageSize(nextSize);
@@ -185,8 +199,7 @@ function ReviewQueueContent({ user }) {
           value,
           label: value === 'ai' ? label + (aiCount === null ? '' : ` (${aiCount})`) : (isMobile && !canReview ? value === 'current' ? 'Current' : 'Previous' : label) + (isAiView ? '' : ' (' + (result.counts[value] ?? 0) + ')')
         }))} onChange={stage => { filters.setReviewFilters(current => { const next = { ...current }; delete next.reviewStage; return next; }); setView(stage); }} /></div>
-   {canUseAi && <ReviewQueueFilters filters={filters} defaultStage={view === 'ai' ? 'AI_REVIEW' : ['employee', 'verify', 'previous'].includes(view) ? view : undefined} onStageChange={stage => { setView(['employee', 'verify', 'previous'].includes(stage) ? stage : 'ai'); }} />}
-   {view === 'ai' && canUseAi ? <AiQaStage filters={filters} onCountChange={updateAiCount} reviewerEmail={reviewerEmail} onReviewerChange={setReviewerEmail} onClearFilters={clearAllFilters} /> : <>
+   {view === 'ai' && canUseAi ? <AiQaStage filters={filters} reviewFilters={sharedReviewFilters} onCountChange={updateAiCount} reviewerEmail={reviewerEmail} onReviewerChange={setReviewerEmail} onClearFilters={clearAllFilters} /> : <>
    <div className="fr-queue-toolbar dashboard-toolbar">
     <div className="fr-queue-search dashboard-search-row">
      <Input aria-label="Search field reviews" prefix={<SearchOutlined />} placeholder="Search name, place, ID or phone, or paste IDs" allowClear value={searchText}
@@ -200,17 +213,9 @@ function ReviewQueueContent({ user }) {
     </div>
    </div>
    {isMobile && <div className="fr-queue-count" role="status">{loading ? 'Loading results…' : `${rows.length} of ${total} results`}</div>}
-   {canReview && <div className="fr-queue-review-filters" role="group" aria-label="Review filters">
-    <div className="fr-queue-review-filter"><label>Sort reviews</label><Select aria-label="Sort reviews" value={sort} onChange={setSort} options={[
-      ['oldest', 'Oldest first'], ['newest', 'Newest first'], ['most_flags', 'Most flags'], ['least_flags', 'Least flags']
-    ].map(([value, label]) => ({ value, label }))} /></div>
-    <EmployeeFilter value={assignee} onChange={setAssignee} options={result.assignees?.map(person => ({ value: person.id, label: person.name })) || []} />
-    <ReviewAdminFilter label={adminLabel} value={reviewerEmail} onChange={setReviewerEmail} reviewers={reviewers} loading={reviewersLoading} />
-   </div>}
-   {reviewersError && <Alert role="alert" type="error" showIcon message={`Admin suggestions unavailable: ${reviewersError}`} action={<Button onClick={refresh}>Retry suggestions</Button>} />}
    <AppliedWarehouseFilters filters={filters} resultCount={total} loading={loading} additionalFilters={reviewFilters} onClear={clearAllFilters} />
    <div id="field-review-filters" hidden={!filtersVisible}>
-    {filtersVisible && <WarehouseFilterBar filters={filters} optionRows={result.filterOptions || EMPTY_OPTIONS} additionalFilterCount={reviewFilters.length} onClear={clearAllFilters} />}
+    {filtersVisible && <WarehouseFilterBar filters={filters} optionRows={result.filterOptions || EMPTY_OPTIONS} reviewContent={manualReviewFilters} additionalFilterCount={reviewFilters.length} onClear={clearAllFilters} />}
    </div>
    {error && <Alert role="alert" type="error" showIcon message={error} action={<Button onClick={refresh}>Retry</Button>} />}
    <p className="fr-help">{view === 'previous' ? 'Completed reviews retain comments, responses and reviewer decisions.' : 'Pending responses remain here until reviewer verification. Live warehouse values are unchanged until approval.'}

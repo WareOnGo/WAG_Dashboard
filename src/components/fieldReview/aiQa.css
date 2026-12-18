@@ -1,6 +1,68 @@
 .aiq-stage {
   min-width: 0;
 }
+/* Keep actions in reach as the cards scroll, with space below the last row
+   so it can always be read and selected without the pill covering it. */
+.aiq-selection {
+  position: sticky;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 16px auto 0;
+  padding: 6px 6px 6px 18px;
+  border: 1px solid rgba(var(--aiq-purple-rgb), 0.5);
+  border-radius: 999px;
+  background: var(--bg-tertiary, #202435);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+.aiq-selection [role="status"] {
+  margin-right: 8px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.aiq-selection .ant-btn {
+  border-radius: 999px;
+  min-height: 44px;
+}
+.aiq-selection .ant-btn-icon-only {
+  min-width: 44px;
+}
+.aiq-stage:has(.aiq-selection) .fr-queue-results :is(button, input) {
+  scroll-margin-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+}
+@media (max-width: 480px) {
+  .aiq-selection {
+    gap: 2px;
+    padding: 4px 4px 4px 12px;
+    font-size: 13px;
+  }
+  .aiq-selection [role="status"] {
+    margin-right: 4px;
+  }
+  .aiq-selection .ant-btn {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 359px) {
+  .aiq-selection {
+    flex-wrap: wrap;
+    border-radius: 24px;
+    padding: 4px;
+  }
+  .aiq-selection [role="status"] {
+    flex-basis: 100%;
+    text-align: center;
+    margin: 2px 0;
+  }
+}
 .aiq-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -146,7 +208,11 @@
     flex-wrap: wrap;
   }
   .aiq-stage .fr-queue-actions {
-    justify-content: flex-start;
+    gap: 6px;
+  }
+  .aiq-stage .fr-queue-actions .ant-btn {
+    font-size: 14px;
+    padding-inline: 8px;
   }
   .aiq-legend {
     gap: 12px;

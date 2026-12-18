@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Modal } from 'antd';
 import { useAuth } from '../../contexts/AuthContext';
-import { fieldReviewAccessKey } from '../../utils/fieldReviewPermissions';
+import { canManageFieldReviews, fieldReviewAccessKey } from '../../utils/fieldReviewPermissions';
 import { aiQaService } from '../../services/aiQaService';
 import { AiReviewContext } from './AiReviewContext';
 import AiQaReviewDialog from './AiQaReviewDialog';
@@ -9,6 +9,7 @@ import SendSummary from './SendSummary';
 
 export function AiReviewProvider({ warehouses, children }) {
   const { user } = useAuth();
+  if (!canManageFieldReviews(user)) return <AiReviewContext.Provider value={null}>{children}</AiReviewContext.Provider>;
   const key = `${fieldReviewAccessKey(user)}:${user?.isAdmin}`;
   return <Provider key={key} user={user} warehouses={warehouses}>{children}</Provider>;
 }

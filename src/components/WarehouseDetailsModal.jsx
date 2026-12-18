@@ -398,7 +398,12 @@ const WarehouseDetailsModal = ({
       visible={visible}
       onClose={creation.onClose}
       title={`Warehouse #${warehouse.id}`}
-      toolbar={fieldReviewToolbar ?? <>{creation.toolbar}{enableFieldReview && !snapshotOnly && <AiReviewControls warehouse={warehouse} />}</>}
+      toolbar={fieldReviewToolbar ?? (creation.actions && (
+        <div className="fr-create-toolbar fr-warehouse-actions" role="group" aria-label="Warehouse review actions">
+          {creation.actions}
+          <AiReviewControls warehouse={warehouse} />
+        </div>
+      ))}
       maxWidth="900px"
       className="warehouse-details-modal"
       footer={m ? actions : undefined}

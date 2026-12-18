@@ -78,7 +78,7 @@ function RangeField({ label, unit, value, onChange, max }) {
   </div>;
 }
 
-export default function WarehouseFilterBar({ filters, showDateFilter = false, optionRows, additionalFilterCount = 0, onClear = filters.clearFilters }) {
+export default function WarehouseFilterBar({ filters, showDateFilter = false, optionRows, reviewContent, additionalFilterCount = 0, onClear = filters.clearFilters }) {
   const id = useId();
   const { isMobile } = useViewport();
   const suggestions = useWarehouseFilterOptions(filters.selectedState, optionRows);
@@ -110,6 +110,10 @@ export default function WarehouseFilterBar({ filters, showDateFilter = false, op
     <p className={`warehouse-filters__hint${!suggestions.loading && !suggestions.error ? ' warehouse-filters__hint--quiet' : ''}`} id={`${id}-locations-hint`} role="status">
       {suggestions.loading ? 'Loading location suggestions…' : suggestions.error ? <>Location suggestions unavailable. You can still type a state or city. <Button type="link" onClick={suggestions.retry}>Retry suggestions</Button></> : 'Choose a state or city from suggestions, or type to search. Changing the state clears the city.'}
     </p>
+    {reviewContent && <div className="warehouse-filters__review" role="group" aria-label="Review filters">
+      <strong className="warehouse-filters__label">Review & ownership</strong>
+      {reviewContent}
+    </div>}
     <Collapse ghost items={[{
       key: 'ranges', label: `Area & budget${rangeCount ? ` (${rangeCount} active)` : ''}`,
       children: <div className="warehouse-filters__ranges">

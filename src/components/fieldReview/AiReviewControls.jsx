@@ -1,40 +1,71 @@
-import { useContext, useState } from 'react';
-import { App, Button, Modal, Switch, Tag } from 'antd';
+import { useContext, useId, useState } from 'react';
+import { App, Button, Dropdown, Tag } from 'antd';
+import { ClockCircleOutlined, EllipsisOutlined, FileSearchOutlined, RedoOutlined, SendOutlined } from '@ant-design/icons';
 import { AiReviewContext } from './AiReviewContext';
 import { aiQaService } from '../../services/aiQaService';
 import { aiQaStage } from './aiQaStages';
+import './AiReviewControls.css';
+
+const exclusionLabels = { SKIPPED_BROKER: 'Broker listing', SKIPPED_WAREHOUSE_TYPE: 'Not PEB' };
+
 export default function AiReviewControls({ warehouse }) {
   const context = useContext(AiReviewContext);
+  const reasonId = useId();
   const { message } = App.useApp();
-  const [busy, setBusy] = useState(false), [stampRevision, setStampRevision] = useState(null);
+  const [busy, setBusy] = useState(false);
   if (!context) return null;
   const status = context.summaries[warehouse.id];
   const review = status?.review;
-  const reason = status?.exclusion === 'SKIPPED_BROKER' ? 'Broker listing, outside AI review for now' : status?.exclusion ? 'Not PEB, outside AI review for now' : '';
+  const activeReview = review && ['AI_REVIEW', 'APPROVED', 'ASSIGNED'].includes(review.stage);
+  const reason = status?.exclusion && (exclusionLabels[status.exclusion] || 'Ineligible');
   async function send() {
+    if (busy || !status || reason || status.pending || activeReview) return;
     setBusy(true);
     try { const result = await aiQaService.createRun([warehouse.id]); context.sent(warehouse.id, result.summary); }
     catch (e) { message.error(e.message); }
     finally { setBusy(false); }
   }
-  async function stamp() {
-    setBusy(true);
-    try { await aiQaService.stamp(warehouse.id, stampRevision); setStampRevision(null); context.refresh(); }
-    catch (e) { message.error(e.message); setStampRevision(null); context.refresh(); }
-    finally { setBusy(false); }
-  }
-  return <div className="fr-stack aiq-dashboard-controls" onClick={e => e.stopPropagation()}>
-    {status?.reviewed && <Tag color="green">Reviewed · {status.reviewed.by} · {new Date(status.reviewed.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}</Tag>}
+  if (!context.isAdmin && !review) return null;
+  const reasonLabel = reason && <span className="aiq-dashboard-controls__reason" id={reasonId}>{reason}</span>;
+  const menuItems = [];
+  if (review && status.pending) menuItems.push({
+    key: 'previous', label: 'View previous AI review', icon: <FileSearchOutlined aria-hidden="true" />,
+    onClick: () => context.open(warehouse),
+  });
+  if (review && !activeReview && !status.pending && !reason) menuItems.push({
+    key: 'rerun', label: 'Run AI review again', icon: <RedoOutlined aria-hidden="true" />,
+    disabled: busy, onClick: send,
+  });
+  return <div className="aiq-dashboard-controls" role="group" aria-label={`Warehouse WH${warehouse.id} review`} onClick={e => e.stopPropagation()}>
     {context.isAdmin ? <>
-      <div className="fr-row"><Switch size="small" aria-label={`AI review WH${warehouse.id}`} checked={!!status?.pending || !!review && ['AI_REVIEW', 'APPROVED', 'ASSIGNED'].includes(review.stage)} disabled={!status || busy || !!reason || !!status.pending || !!review && ['AI_REVIEW', 'APPROVED', 'ASSIGNED'].includes(review.stage)} onChange={send} /> <span>AI review</span>
-        <Button size="small" disabled={!status || !warehouse.review_revision || busy || !!status.reviewed} onClick={() => setStampRevision(warehouse.review_revision)}>Reviewed</Button>
+      {review && !status.pending && <div className="aiq-dashboard-controls__status">
+        <Tag color={aiQaStage(review.stage).color}>{aiQaStage(review.stage).label}</Tag>
+        <span>{review.flag_count} {review.flag_count === 1 ? 'flag' : 'flags'}</span>
+        {reasonLabel}
+      </div>}
+      <div className="aiq-dashboard-controls__toolbar">
+        {status?.pending ? (
+          <span className="aiq-dashboard-controls__queued" role="status">
+            <ClockCircleOutlined aria-hidden="true" /> AI review queued
+            {reasonLabel}
+          </span>
+        ) : review ? (
+          <Button className="aiq-dashboard-controls__action" icon={<FileSearchOutlined aria-hidden="true" />}
+            disabled={busy} onClick={() => context.open(warehouse)}>
+            {review.stage === 'AI_REVIEW' ? 'Review findings' : 'View AI review'}
+          </Button>
+        ) : (
+          <Button className="aiq-dashboard-controls__action" icon={<SendOutlined aria-hidden="true" />}
+            aria-label="Send to AI review" aria-describedby={reason ? reasonId : undefined}
+            loading={busy} disabled={!status || busy || !!reason} onClick={send}>
+            <span>Send to AI review</span>
+            {reasonLabel}
+          </Button>
+        )}
+        {menuItems.length > 0 && <Dropdown trigger={['click']} menu={{ items: menuItems }}>
+          <Button className="aiq-dashboard-controls__more" type="text" icon={<EllipsisOutlined aria-hidden="true" />} aria-label={`More review actions for WH${warehouse.id}`} aria-haspopup="menu" disabled={!status || busy} />
+        </Dropdown>}
       </div>
-      {review && <Button type="link" size="small" onClick={() => context.open(warehouse)}>{aiQaStage(review.stage).label} · {review.flag_count} flags</Button>}
-      {status?.pending && <small>Queued for AI evaluation…</small>}
-      {reason && <small>{reason}</small>}
-      <Modal title={`Mark WH${warehouse.id} Reviewed?`} open={!!stampRevision} onCancel={() => setStampRevision(null)} onOk={stamp} okText="Mark Reviewed" confirmLoading={busy}>
-        <p>Confirm you checked the warehouse’s basic details. Your name and today’s date will be recorded. Any later warehouse edit clears this badge.</p>
-      </Modal>
     </> : review && <span>AI review: {aiQaStage(review.stage).label}</span>}
   </div>;
 }

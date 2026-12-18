@@ -6,6 +6,11 @@ import Dashboard from '../Dashboard';
 import AuthContext from '../../contexts/AuthContext';
 import { warehouseService } from '../../services/warehouseService';
 import { fieldReviewService } from '../../services/fieldReviewService';
+import { aiQaService } from '../../services/aiQaService';
+
+vi.mock('../../services/aiQaService', () => ({ aiQaService: {
+  summaries: vi.fn(), options: vi.fn(), stageCounts: vi.fn(),
+} }));
 
 vi.mock('../../services/fieldReviewService', () => ({
   fieldReviewService: { summaries: vi.fn(), setup: vi.fn() },
@@ -14,7 +19,7 @@ vi.mock('../../services/fieldReviewService', () => ({
 vi.mock('../../services/warehouseService', () => ({
   warehouseService: {
     list: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(),
-    getCoordinates: vi.fn(), getContactNumber: vi.fn(), getById: vi.fn(),
+    getCoordinates: vi.fn(), getContactNumber: vi.fn(), getById: vi.fn(), getFilterOptions: vi.fn(),
   },
 }));
 vi.mock('../../services/imageLabelService', () => ({
@@ -58,7 +63,59 @@ beforeEach(() => {
   warehouseService.getCoordinates.mockResolvedValue([]);
   warehouseService.getContactNumber.mockResolvedValue({ contactNumber: '9876543210' });
   warehouseService.getById.mockResolvedValue({ WarehouseProximity: [] });
+  warehouseService.getFilterOptions.mockResolvedValue({ locations: [], warehouseTypes: [] });
   fieldReviewService.summaries.mockReset().mockResolvedValue([]);
+  aiQaService.summaries.mockReset().mockImplementation(async ids => ids.map(warehouse_id => ({ warehouse_id, reviewed: null })));
+  aiQaService.options.mockReset().mockResolvedValue({ employees: [], senders: [] });
+  aiQaService.stageCounts.mockReset().mockResolvedValue({});
+});
+
+it.each([
+  { isAdmin: true }, { isReviewer: true },
+])('keeps review filters inside Filters for authorized users: %j', async role => {
+  open({ ...auth, user: { ...role, email: 'reviewer@example.com', capabilities: { DASHBOARD: true, WAREHOUSE_VIEW_OWN: true, WAREHOUSE_VIEW_ALL: true } } });
+  await loaded();
+  expect(screen.queryByRole('combobox', { name: 'Entered by' })).not.toBeInTheDocument();
+  expect(aiQaService.options).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Filters', exact: true }));
+  const panel = screen.getByRole('region', { name: 'Warehouse filters' });
+  expect(within(panel).getByRole('combobox', { name: 'Entered by' })).toBeInTheDocument();
+  expect(within(panel).getByRole('combobox', { name: 'Reviewed status' })).toBeInTheDocument();
+  await waitFor(() => expect(aiQaService.options).toHaveBeenCalledTimes(1));
+  fireEvent.click(screen.getByRole('button', { name: 'Filters', exact: true }));
+  expect(screen.queryByRole('combobox', { name: 'Entered by' })).not.toBeInTheDocument();
+});
+
+it('hides review controls from ordinary dashboard users and makes no AI-summary request', async () => {
+  open({ ...auth, user: { email: 'employee@example.com', capabilities: { DASHBOARD: true, WAREHOUSE_VIEW_OWN: true, WAREHOUSE_VIEW_ALL: true } } });
+  await loaded();
+  fireEvent.click(screen.getByRole('button', { name: 'Filters', exact: true }));
+  expect(screen.queryByRole('combobox', { name: 'Entered by' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('combobox', { name: 'Review stage' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('switch', { name: /reviewed status/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Bulk send to AI review' })).not.toBeInTheDocument();
+  expect(aiQaService.summaries).not.toHaveBeenCalled();
+  expect(aiQaService.options).not.toHaveBeenCalled();
+});
+
+it('drops applied review filters before the first list and map reads after reviewer access is revoked', async () => {
+  const user = { email: 'reviewer@example.com', capabilities: { DASHBOARD: true, WAREHOUSE_VIEW_OWN: true, WAREHOUSE_VIEW_ALL: true } };
+  const tree = isReviewer => <AuthContext.Provider value={{ ...auth, user: { ...user, isReviewer } }}><Dashboard /></AuthContext.Provider>;
+  const view = renderWithProviders(tree(true));
+  await loaded();
+  fireEvent.click(screen.getByRole('button', { name: 'Show map' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Reviewed status' }));
+  fireEvent.click(await screen.findByTitle('Reviewed'));
+  await waitFor(() => expect(warehouseService.list).toHaveBeenLastCalledWith(expect.objectContaining({ reviewedStatus: 'reviewed' })));
+  expect(screen.getByTestId('map')).toHaveTextContent('reviewedStatus');
+  warehouseService.list.mockClear();
+  view.rerender(tree(false));
+  await waitFor(() => expect(warehouseService.list).toHaveBeenCalled());
+  expect(warehouseService.list.mock.calls[0][0]).not.toHaveProperty('reviewedStatus');
+  expect(screen.queryByText(/Reviewed status:/)).toBeNull();
+  expect(screen.queryByRole('combobox', { name: 'Reviewed status' })).toBeNull();
+  expect(await screen.findByTestId('map')).not.toHaveTextContent('reviewedStatus');
 });
 
 describe('Dashboard current list contract', () => {

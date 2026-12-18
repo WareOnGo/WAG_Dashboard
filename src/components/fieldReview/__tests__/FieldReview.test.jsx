@@ -7,6 +7,7 @@ import FieldReviewDialog from '../FieldReviewDialog';
 import FieldValueInput from '../FieldValueInput';
 import { toInput, formatValue } from '../values';
 import CardView from '../../CardView';
+import { AiReviewContext } from '../AiReviewContext';
 import { fieldReviewService } from '../../../services/fieldReviewService';
 vi.mock('../../../services/fieldReviewService', () => ({
   fieldReviewService: Object.fromEntries(['setup', 'detail', 'create', 'respond', 'decide', 'returnForChanges', 'reopen', 'cancel', 'reassign', 'history', 'events', 'summaries', 'reveal', 'upload'].map(name => [name, vi.fn()]))
@@ -396,8 +397,26 @@ it('ignores a late flagging setup from a different admin identity', async () => 
   expect(screen.getByRole('button', { name: 'Flag for review (beta)' })).toBeEnabled();
 });
 
+it('groups the manual and AI actions in warehouse details and keeps their handlers separate', async () => {
+  const open = vi.fn();
+  const ai = { isAdmin: true, summaries: { [warehouse.id]: { review: { stage: 'AI_REVIEW', flag_count: 1 } } }, open };
+  fieldReviewService.setup.mockResolvedValue({ fields: [], assignees: people, activeFields: [] });
+  mount(<AiReviewContext.Provider value={ai}>
+    <WarehouseDetailsModal visible warehouse={warehouse} onClose={() => {}} />
+  </AiReviewContext.Provider>, true);
+  const actions = within(screen.getByRole('group', { name: 'Warehouse review actions' }));
+  fireEvent.click(actions.getByRole('button', { name: 'Review findings' }));
+  expect(open).toHaveBeenCalledWith(warehouse);
+  expect(fieldReviewService.setup).not.toHaveBeenCalled();
+  fireEvent.click(actions.getByRole('button', { name: 'Flag for review (beta)' }));
+  expect(await actions.findByRole('button', { name: 'Cancel flagging' })).toBeEnabled();
+  expect(actions.getByRole('button', { name: 'Review flags' })).toBeDisabled();
+  expect(open).toHaveBeenCalledTimes(1);
+});
+
 it('hides flag creation from employees without reviewer access', () => {
   mount(<WarehouseDetailsModal visible warehouse={warehouse} onClose={() => {}} />);
+  expect(screen.queryByRole('group', { name: 'Warehouse review actions' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Flag for review (beta)' })).not.toBeInTheDocument();
   expect(fieldReviewService.setup).not.toHaveBeenCalled();
 });

@@ -6,14 +6,51 @@ backend and migration before this frontend. The backend's
 `docs/ai-review-quick-fixes.md` contains the PRD mapping and rollout procedure.
 
 Admins can send warehouses from the dashboard, open the existing AI review
-modal from a stage label, stamp Reviewed, filter both review workflows, and
+modal from a review action, stamp Reviewed, filter both review workflows, and
 approve/dismiss selected AI reviews. Bulk sending uses the choices visible in
-its dialog, a counted preview, and a confirmation. Run QA starts empty and accepts
-typed or CSV/XLSX IDs. Every send reports sent/skipped IDs by reason.
+its dialog, a counted preview, and a confirmation. On AI Flags, **Send to AI
+review** offers **Enter IDs or upload a file** and **Select by filters**. The
+first option starts empty and accepts typed or CSV/XLSX IDs. Every send reports
+sent/skipped IDs by reason. The queue updates after actions and when processing
+finishes. Retry and Resume remain available if a request fails.
 
-Uploader views show adjudicated outcomes on their own warehouses. Pending AI
-details and admin actions remain hidden. Identity/access changes discard loaded
-summaries and selections. Reviewed badges refresh after warehouse edits.
+Selecting reviews shows a pill at the bottom of the viewport with the count,
+Approve, Dismiss and a clear selection button. The pill stays visible during
+scrolling and moves below the last card when the user reaches the end. Both
+decisions still require confirmation.
+
+AI review controls, summaries, Reviewed chips and shared review filters are
+visible only to admins and reviewers. Ordinary uploaders make no AI-summary
+requests. Warehouse viewers can still read active manual flags and original
+reviewer notes, and assigned employees can respond to their fields.
+Reviewers retain the existing own-entry, adjudicated-outcome summary scope.
+Sending, processing, AI decisions and Reviewed changes remain admin-only.
+Identity/access changes discard loaded summaries, selections and pending filter
+queries before the next list or map request. The map layout preference survives.
+Reviewed badges refresh after warehouse edits.
+
+Entered by, Sent for review by, Review stage and Reviewed status are inside the
+existing **Filters** panel on the Dashboard and manual review queue. AI Flags
+also has a **Filters** button beside search on desktop and in the actions row
+on mobile. Its shared filters, sort and reviewer selectors use that same panel.
+Closing the panel preserves the selected filters; active-filter indicators
+remain visible. Fresh backend reviewer authorization protects filter reads and
+filter query parameters on warehouse/map requests. Filter suggestions and
+stage counts follow the reviewer's warehouse viewing permissions.
+
+Dashboard cards use an explicit **Send to AI review** button. After submission,
+the card shows a queued status; completed findings have a **Review findings**
+action with a separate stage and flag count. Other existing results use **View AI
+review**. The secondary menu contains eligible reruns and previous results while
+a new evaluation is queued.
+
+The header has a **Reviewed / Not reviewed** chip beside **Visible / Hidden**.
+Admins can toggle it in either direction after confirmation. Its hover text
+shows the reviewer and date; reviewer views are read-only. Setting Reviewed
+checks the displayed warehouse revision. Clearing it checks the exact saved
+stamp version, retains prior stamp events, and writes an audit entry in the
+same transaction. Warehouse edits still invalidate the badge automatically.
+The matching backend adds the clear action without another database migration.
 
 The follow-up adversarial review ties Reviewed confirmation to the server-signed
 `review_revision` supplied with the displayed warehouse details. A later status

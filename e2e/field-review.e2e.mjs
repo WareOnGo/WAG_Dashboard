@@ -377,6 +377,7 @@ for (const width of [1280, 390]) test.describe('field review at ' + width + 'px'
     const cards = page.locator('.simple-warehouse-card:not(.simple-warehouse-card--skeleton)');
     await expect(cards).toHaveCount(2);
     await expect(page.getByRole('combobox', { name: 'Filter by review action' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
     await page.getByRole('combobox', { name: 'Filter by admin or reviewer' }).fill('Meera');
     await page.getByTitle('Meera Shah (admin@wareongo.com)', { exact: true }).click();
     await expect(cards).toHaveCount(1);
@@ -398,7 +399,7 @@ for (const width of [1280, 390]) test.describe('field review at ' + width + 'px'
     await page.getByText('Previously flagged (1)', { exact: true }).click();
     await page.getByRole('textbox', { name: 'Search field reviews', exact: true }).fill('4821');
     await expect(page.getByText('2 active filters', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Clear All Filters', exact: true }).click();
+    await page.getByLabel('Applied filters').getByRole('button', { name: 'Clear All Filters', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Search field reviews', exact: true })).toHaveValue('');
     await expect(page.getByLabel('Applied filters')).toHaveCount(0);
     await expect(cards).toHaveCount(1);
@@ -428,14 +429,16 @@ for (const width of [1280, 390]) test.describe('field review at ' + width + 'px'
     let suggestionRequests = 0;
     page.on('request', request => { if (new URL(request.url()).pathname === '/api/ai-qa/runs/inbox/reviewers') suggestionRequests++; });
     await page.goto(server.url + '/field-reviews?role=admin&stage=all');
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
     await page.getByRole('combobox', { name: 'Filter by admin or reviewer' }).fill('Meera');
     await page.getByTitle('Meera Shah (admin@wareongo.com)', { exact: true }).click();
     await page.getByText('AI flags (1)', { exact: true }).click();
     const cards = page.locator('.simple-warehouse-card:not(.simple-warehouse-card--skeleton)');
     await expect(cards).toHaveCount(1);
     await expect(cards.first()).toContainText('#4822');
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
     await expect(page.getByText('Reviewed by', { exact: true })).toBeVisible();
-    await expect(page.locator('.fr-queue-review-filter .ant-select-selection-item')).toContainText('Meera Shah');
+    await expect(page.locator('.fr-queue-review-filter').filter({ hasText: 'Reviewed by' })).toContainText('Meera Shah');
     await expect(page.getByRole('combobox', { name: 'AI review status' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Review stats', exact: true }).click();
     const history = page.getByRole('dialog', { name: 'Review stats & history' });
@@ -455,7 +458,7 @@ for (const width of [1280, 390]) test.describe('field review at ' + width + 'px'
     await page.screenshot({ path: test.info().outputPath('ai-admin-filter-' + width + '.png'), animations: 'disabled' });
     await page.getByRole('textbox', { name: 'Search AI flags' }).fill('does not exist');
     await expect(page.getByText('No AI reviews match these filters.', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Clear All Filters', exact: true }).click();
+    await page.getByLabel('Applied filters').getByRole('button', { name: 'Clear All Filters', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Search AI flags' })).toHaveValue('');
     await expect(page.getByLabel('Applied filters')).toHaveCount(0);
     await expect(page.getByText('Admin / reviewer', { exact: true })).toBeVisible();

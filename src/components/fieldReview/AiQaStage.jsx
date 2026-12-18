@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Button, Checkbox, Empty, Input, Select, Tag } from 'antd';
-import { ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { Alert, Button, Checkbox, Dropdown, Empty, Input, Select, Tag } from 'antd';
+import { CloseOutlined, DownOutlined, FileAddOutlined, FilterOutlined, SearchOutlined } from '@ant-design/icons';
 import { aiQaService } from '../../services/aiQaService';
 import { warehouseService } from '../../services/warehouseService';
 import ResponsiveModal from '../ResponsiveModal';
@@ -19,11 +19,11 @@ import useWarehouseFilters from '../../hooks/useWarehouseFilters';
 import { pasteAsOneLine } from '../../utils/pasteLines';
 import './aiQa.css';
 
-export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewerChange, onClearFilters, filters: suppliedFilters }) {
+export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewerChange, onClearFilters, filters: suppliedFilters, reviewFilters }) {
   const ownFilters = useWarehouseFilters();
   const filters = suppliedFilters || ownFilters;
   const sharedQuery = JSON.stringify(filters.queryParams);
-  const [sort, setSort] = useState('newest'), [selected, setSelected] = useState([]), [bulkAction, setBulkAction] = useState(null), [bulkOpen, setBulkOpen] = useState(false), [filtersOpen, setFiltersOpen] = useState(false);
+  const [sort, setSort] = useState('newest'), [selected, setSelected] = useState([]), [bulkAction, setBulkAction] = useState(null), [filtersOpen, setFiltersOpen] = useState(false);
   const [bulkResult, setBulkResult] = useState(null);
   const { isMobile } = useViewport();
   const resultsRef = useRef(null);
@@ -38,7 +38,8 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
     [whid, setWhid] = useState(null),
     [search, setSearch] = useState(''),
     [showHistory, setShowHistory] = useState(false);
-  const [batchOpen, setBatchOpen] = useState(false), [job, setJob] = useState(null);
+  const [sendMode, setSendMode] = useState(null);
+  const [job, setJob] = useState(null);
   const [jobError, setJobError] = useState('');
   const [page, setPage] = useState(1),
     [searchTerm, setSearchTerm] = useState('');
@@ -200,6 +201,7 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
     setPage(1);
   };
   const rows = data?.warehouses || [];
+  const selectedRows = rows.filter(row => row.stage === 'AI_REVIEW' && selected.includes(`${row.run_id}:${row.warehouse_id}`));
   const metrics = data?.metrics || {};
   const cardRows = rows.map((row) => ({
     ...snapshotWarehouse(row, data.warehouseById[row.warehouse_id]),
@@ -265,6 +267,18 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
     setPageSize(nextSize);
     if (isMobile) resultsRef.current?.scrollIntoView({ block: 'start' });
   }
+  const filterButton = <Button icon={<FilterOutlined />} aria-label="Filters" aria-expanded={filtersOpen}
+    aria-controls="ai-review-filters" onClick={() => setFiltersOpen(value => !value)} type={filtersOpen ? 'primary' : 'default'}>Filters</Button>;
+  const reviewContent = <>
+    {reviewFilters}
+    <div className="fr-queue-review-filters">
+      <div className="fr-queue-review-filter"><label>Sort reviews</label><Select aria-label="Sort reviews" value={sort} onChange={setSort} options={[
+        ['oldest', 'Oldest first'], ['newest', 'Newest first'], ['most_flags', 'Most flags'], ['least_flags', 'Least flags']
+      ].map(([value, label]) => ({ value, label }))} /></div>
+      <ReviewAdminFilter label={adminLabel} value={reviewerEmail} onChange={onReviewerChange} reviewers={reviewers} loading={reviewersLoading} />
+    </div>
+    {reviewersError && <Alert role="alert" type="error" showIcon message={`Admin suggestions unavailable: ${reviewersError}`} action={<Button onClick={refresh}>Retry suggestions</Button>} />}
+  </>;
   return (
     <section className="aiq-stage" aria-label="AI flags stage">
       {error && (
@@ -314,36 +328,31 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
             onPaste={e => pasteAsOneLine(e, search, value => { setSearch(value); filters.setSearchText(value); })}
             allowClear
           />
+          {!isMobile && filterButton}
         </div>
         <div className="fr-queue-actions">
-          <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading}>
-            Refresh
-          </Button>
-          <Button
-            disabled={!config || !!job}
-            onClick={() => setBatchOpen(true)}
-          >
-            Run QA
-          </Button>
-          <Button onClick={() => setBulkOpen(true)}>Bulk send to AI review</Button>
-          <Button onClick={() => setFiltersOpen(value => !value)}>Warehouse filters</Button>
-          <Button type="text" onClick={() => setDetailsOpen(true)}>
-            Review stats
+          {isMobile && filterButton}
+          <Dropdown trigger={['click']} placement="bottomRight" autoFocus menu={{
+            items: [
+              { key: 'ids', label: 'Enter IDs or upload a file', icon: <FileAddOutlined aria-hidden="true" />, disabled: !config || !!job },
+              { key: 'filters', label: 'Select by filters', icon: <FilterOutlined aria-hidden="true" /> },
+            ],
+            onClick: ({ key }) => setSendMode(key),
+          }}>
+            <Button type="primary" aria-haspopup="menu">Send to AI review <DownOutlined aria-hidden="true" /></Button>
+          </Dropdown>
+          <Button type="text" aria-label="Review stats" onClick={() => setDetailsOpen(true)}>
+            {isMobile ? 'Stats' : 'Review stats'}
           </Button>
         </div>
       </div>
-      {filtersOpen && <WarehouseFilterBar filters={filters} />}
-      <div className="fr-queue-review-filters" role="group" aria-label="Review filters">
-        <div className="fr-queue-review-filter"><label>Sort reviews</label><Select aria-label="Sort reviews" value={sort} onChange={setSort} options={[
-          ['oldest', 'Oldest first'], ['newest', 'Newest first'], ['most_flags', 'Most flags'], ['least_flags', 'Least flags']
-        ].map(([value, label]) => ({ value, label }))} /></div>
-        <ReviewAdminFilter label={adminLabel} value={reviewerEmail} onChange={onReviewerChange} reviewers={reviewers} loading={reviewersLoading} />
-        {!!activeFilterCount && <div className="applied-filters" aria-label="Applied filters">
+      {!!activeFilterCount && <div className="applied-filters" aria-label="Applied filters">
           <span role="status">{activeFilterCount} active {activeFilterCount === 1 ? 'filter' : 'filters'}</span>
           <Button type="link" onClick={clearAllFilters}>Clear All Filters</Button>
-        </div>}
+      </div>}
+      <div id="ai-review-filters" hidden={!filtersOpen}>
+        {filtersOpen && <WarehouseFilterBar filters={filters} reviewContent={reviewContent} additionalFilterCount={Number(!!reviewerEmail)} onClear={clearAllFilters} />}
       </div>
-      {reviewersError && <Alert role="alert" type="error" showIcon message={`Admin suggestions unavailable: ${reviewersError}`} action={<Button onClick={refresh}>Retry suggestions</Button>} />}
       {reviewerEmail && <p className="fr-help">Showing reviews with saved review actions by this admin. Automated flags have no admin until someone reviews them.</p>}
       {showHistory && (
         <div className="fr-row">
@@ -364,9 +373,6 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
           Batch: {new Date(run?.generated_at_utc).toLocaleString('en-IN')}
         </Tag>
       )}
-      {!!selected.length && <div className="fr-row"><span>{selected.length} reviews selected</span>
-        <Button onClick={() => setBulkAction('approve')}>Approve selected</Button><Button onClick={() => setBulkAction('dismiss')}>Dismiss selected</Button>
-        <Button onClick={() => setSelected([])}>Clear selection</Button></div>}
       {bulkResult && <Alert type={bulkResult.failed.length ? 'warning' : 'success'} message={`${bulkResult.succeeded.length} reviews updated; ${bulkResult.failed.length} need attention.`} />}
       <div className="aiq-legend">
         <span>
@@ -405,6 +411,14 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
           />
         )}
       </div>
+      {!!selectedRows.length && (
+        <div className="aiq-selection" role="group" aria-label="Selected reviews">
+          <span role="status" aria-atomic="true">{selectedRows.length} selected</span>
+          <Button type="primary" aria-label="Approve selected" onClick={() => setBulkAction('approve')}>Approve</Button>
+          <Button type="text" aria-label="Dismiss selected" onClick={() => setBulkAction('dismiss')}>Dismiss</Button>
+          <Button type="text" icon={<CloseOutlined />} aria-label="Clear selection" title="Clear selection" onClick={() => setSelected([])} />
+        </div>
+      )}
       {detailsOpen && (
         <ResponsiveModal
           visible
@@ -483,10 +497,10 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
           onSaved={refresh}
         />
       )}
-      {batchOpen && <SendQaDialog open onClose={() => setBatchOpen(false)} onSent={result => { if (result.queued) { setJob(result); setJobError(''); } refresh(); }} />}
-      {bulkOpen && <BulkQaDialog open initialFilters={filters.queryParams} onClose={() => setBulkOpen(false)} onSent={() => refresh()} />}
-      {bulkAction && <BulkResolveDialog action={bulkAction} rows={rows.filter(row => selected.includes(`${row.run_id}:${row.warehouse_id}`))}
-        onClose={() => { setBulkAction(null); setSelected([]); }} onSaved={result => { setBulkResult(result); refresh(); window.dispatchEvent(new Event('warehouse-field-review-updated')); }} />}
+      {sendMode === 'ids' && <SendQaDialog open onClose={() => setSendMode(null)} onSent={result => { if (result.queued) { setJob(result); setJobError(''); } refresh(); }} />}
+      {sendMode === 'filters' && <BulkQaDialog open initialFilters={filters.queryParams} onClose={() => setSendMode(null)} onSent={refresh} />}
+      {bulkAction && <BulkResolveDialog action={bulkAction} rows={selectedRows}
+        onClose={() => { setBulkAction(null); setSelected([]); }} onSaved={result => { setBulkResult(result); refresh(); }} />}
     </section>
   );
 }

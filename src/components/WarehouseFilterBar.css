@@ -11,6 +11,8 @@
 .warehouse-filters__primary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .warehouse-filters__label { display: block; color: var(--text-secondary); font-size: 12px; font-weight: 500; margin-bottom: 6px; }
 .warehouse-filters__field { min-width: 0; }
+.warehouse-filters__review { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border-primary); }
+.warehouse-filters__review > .warehouse-filters__label { margin-bottom: 12px; }
 .warehouse-filters__field :is(.ant-select, .ant-picker) { width: 100%; }
 .warehouse-filters__hint { margin: 10px 0 0; color: var(--text-secondary); font-size: 12px; }
 .warehouse-filters__hint .ant-btn { padding-inline: 4px; }

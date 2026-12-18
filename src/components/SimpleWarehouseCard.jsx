@@ -18,6 +18,7 @@ import { canEditWarehouse, canEditWarehouseAvailability } from '../utils/warehou
 import { formatAvailabilityReview } from '../utils/availabilityReview';
 import './SimpleWarehouseCard.css';
 import AiReviewControls from './fieldReview/AiReviewControls';
+import ReviewedChip from './fieldReview/ReviewedChip';
 
 /**
  * Simple Warehouse Card - Matching site's design system
@@ -168,7 +169,7 @@ const SimpleWarehouseCard = ({
             </button>
           )}
         </div>
-        {statusContent || (
+        {statusContent || <div className="simple-warehouse-card__statuses">
           <div
             className={`simple-warehouse-card__status ${getVisibilityClass()}`}
             role={editable && onToggleVisibility ? "button" : undefined}
@@ -181,7 +182,8 @@ const SimpleWarehouseCard = ({
           >
             {getVisibilityStatus()}
           </div>
-        )}
+          {!actions && <ReviewedChip warehouse={warehouse} />}
+        </div>}
       </div>
 
       {/* Image */}

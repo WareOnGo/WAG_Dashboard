@@ -1,0 +1,181 @@
+/* Keep the filters and preview scrollable while the decision stays in view. */
+.ant-modal.bulk-qa {
+  max-width: calc(100vw - 24px);
+  padding-bottom: 0;
+  margin: 0 auto;
+}
+.bulk-qa .ant-modal-content {
+  --bulk-pad: 24px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--border-primary);
+  border-radius: 14px;
+}
+.bulk-qa .ant-modal-header {
+  margin: 0;
+  background: transparent;
+  padding: 20px 52px 2px var(--bulk-pad);
+  border: 0;
+}
+.bulk-qa .ant-modal-title {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 26px;
+}
+.bulk-qa .ant-modal-body {
+  padding: 0 var(--bulk-pad) 20px;
+  max-height: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.bulk-qa__scope,
+.bulk-qa__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bulk-qa__scope {
+  min-height: 44px;
+  justify-content: space-between;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+}
+.bulk-qa__scope .ant-btn {
+  padding-inline: 0;
+}
+.bulk-qa__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.bulk-qa__fields > :first-child {
+  grid-column: 1 / -1;
+}
+.bulk-qa__fields .ant-select-multiple .ant-select-selection-wrap {
+  align-self: center;
+}
+.bulk-qa__fields > label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.bulk-qa__fields label {
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+}
+.bulk-qa__fields .ant-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+.bulk-qa__hint,
+.bulk-qa__result,
+.bulk-qa__receipt {
+  margin: 20px 0 0;
+  color: var(--text-secondary);
+}
+.bulk-qa__hint,
+.bulk-qa__result {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 20px;
+}
+.bulk-qa__hint > .anticon,
+.bulk-qa__result > .anticon {
+  font-size: 16px;
+  margin-top: 2px;
+  color: var(--accent-primary);
+}
+.bulk-qa__result {
+  background: var(--bg-card);
+  border: 1px solid var(--border-primary);
+  padding: 14px 16px;
+  border-radius: 10px;
+}
+.bulk-qa__result--ready > .anticon {
+  color: var(--accent-success);
+}
+.bulk-qa__result > div {
+  min-width: 0;
+  flex: 1;
+}
+.bulk-qa__result strong,
+.bulk-qa__receipt strong {
+  font-size: 15px;
+  color: var(--text-primary);
+}
+.bulk-qa__result p {
+  margin: 4px 0 0;
+}
+.bulk-qa details {
+  margin-top: 6px;
+}
+.bulk-qa summary {
+  cursor: pointer;
+  color: var(--accent-primary);
+  padding-block: 3px;
+}
+.bulk-qa__error {
+  color: var(--text-danger);
+  margin: 10px 0 0;
+}
+.bulk-qa .ant-alert {
+  margin-block: 12px;
+}
+.bulk-qa .ant-modal-footer {
+  margin: 0;
+  padding: 14px var(--bulk-pad);
+  border-top: 1px solid var(--border-primary);
+  background: transparent;
+}
+.bulk-qa__actions {
+  justify-content: flex-end;
+}
+.bulk-qa .ant-modal-footer .ant-btn {
+  margin-inline: 0;
+  min-height: 44px;
+  border-radius: 7px;
+}
+@media (max-width: 540px) {
+  .bulk-qa .ant-modal-content {
+    --bulk-pad: 16px;
+  }
+  .bulk-qa__fields {
+    gap: 12px;
+  }
+  .bulk-qa__fields > .fr-queue-review-filter {
+    grid-column: 1 / -1;
+  }
+  .bulk-qa__fields .ant-select .ant-select-selector {
+    padding-right: 32px !important;
+  }
+  .bulk-qa__fields .ant-input {
+    padding-inline: 6px;
+    font-size: 14px;
+  }
+  .bulk-qa__actions {
+    flex-wrap: wrap;
+  }
+  .bulk-qa__actions .ant-btn-primary {
+    flex: auto;
+  }
+}
+@media (max-width: 375px) {
+  .bulk-qa__fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bulk-qa__actions .ant-btn {
+    font-size: 14px;
+    padding-inline: 10px;
+  }
+  .bulk-qa__actions .ant-btn-icon {
+    display: none;
+  }
+}

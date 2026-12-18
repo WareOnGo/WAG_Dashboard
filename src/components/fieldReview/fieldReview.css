@@ -69,6 +69,10 @@
   width: 100%;
   height: var(--touch-target-min, 44px);
 }
+/* Ant Design's loading icon otherwise intercepts clicks on the dropdown arrow. */
+.fr-queue-review-filter .ant-select-loading .ant-select-arrow .anticon.anticon-loading {
+  pointer-events: none;
+}
 .fr-queue-results {
   margin-top: 12px;
   padding: 16px;

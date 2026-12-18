@@ -45,7 +45,7 @@ import {
 import { imageLabelService } from '../services/imageLabelService';
 import { EDIT_PREFILL_REASON } from '../utils/revealReason';
 import { canViewWarehouses, canCreateWarehouse, canEditWarehouse, canEditWarehouseAvailability } from '../utils/warehousePermissions';
-import { fieldReviewAccessKey } from '../utils/fieldReviewPermissions';
+import { canManageFieldReviews, fieldReviewAccessKey } from '../utils/fieldReviewPermissions';
 import { pasteAsOneLine } from '../utils/pasteLines';
 
 const { Text } = Typography;
@@ -60,6 +60,16 @@ const sameParams = (a, b) => {
 };
 
 const Dashboard = () => {
+  const session = useAuth();
+  const accessKey = fieldReviewAccessKey(session.user);
+  const [splitViewEnabled, setSplitViewEnabled] = useState(false);
+  // Drop selections, debounced requests and open dialogs before a new role
+  // renders. Clearing filters in an effect would still send the old query once.
+  return <DashboardContent key={accessKey} accessKey={accessKey} session={session}
+    splitViewEnabled={splitViewEnabled} setSplitViewEnabled={setSplitViewEnabled} />;
+};
+
+const DashboardContent = ({ accessKey, session, splitViewEnabled, setSplitViewEnabled }) => {
   const [warehouses, setWarehouses] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -68,11 +78,11 @@ const Dashboard = () => {
   const [formLoading, setFormLoading] = useState(false);
 
   // Authentication context
-  const { isAuthenticated, isLoading: authLoading, user } = useAuth();
+  const { isAuthenticated, isLoading: authLoading, user } = session;
   // Follow the server's granular permissions, including refreshed sessions.
   const hasDashboardAccess = canViewWarehouses(user);
   const canCreate = canCreateWarehouse(user);
-  const accessKey = fieldReviewAccessKey(user);
+  const canReview = canManageFieldReviews(user);
 
   // Cards are the dashboard's listing view at every viewport width.
   const { isMobile } = useViewport();
@@ -80,8 +90,6 @@ const Dashboard = () => {
 
   // Filter and search state + logic (shared with the review queue)
   const filters = useWarehouseFilters(warehouses);
-  const { setReviewFilters } = filters;
-  useEffect(() => { setReviewFilters(current => Object.keys(current).length ? {} : current); }, [accessKey, setReviewFilters]);
   const {
     queryParams,
     searchText, setSearchText,
@@ -122,9 +130,6 @@ const Dashboard = () => {
     return () => window.removeEventListener('warehouse-field-review-updated', refreshWarehouses);
   }, [refreshWarehouses]);
 
-  // Split view state
-  const [splitViewEnabled, setSplitViewEnabled] = useState(false);
-
   // Get modal instance from App context
   const { modal, message } = App.useApp();
   const editorSession = useRef(0);
@@ -137,18 +142,7 @@ const Dashboard = () => {
     pending?.reject(new Error('Warehouse editor closed'));
   }, []);
 
-  useEffect(() => {
-    invalidateEditor();
-    setWarehouses([]);
-    setTotal(0);
-    setSearchMeta(null);
-    setSelectedWarehouse(null);
-    setViewDetailsVisible(false);
-    setEditingWarehouse(null);
-    setFormVisible(false);
-    setFormLoading(false);
-    return invalidateEditor;
-  }, [accessKey, invalidateEditor]);
+  useEffect(() => invalidateEditor, [invalidateEditor]);
 
   // Fetch a page of warehouses with the current filters/page applied server-side.
   const fetchWarehouses = useCallback(async () => {
@@ -600,6 +594,7 @@ const Dashboard = () => {
             {!isMobile && (
               <Button
                 icon={<FilterOutlined />}
+                aria-label="Filters"
                 aria-expanded={filtersVisible}
                 onClick={() => setFiltersVisible(!filtersVisible)}
                 type={filtersVisible ? 'primary' : 'default'}
@@ -654,6 +649,7 @@ const Dashboard = () => {
               </Tooltip>
             </div>
 
+            {user?.isAdmin && <Button aria-label="Bulk send to AI review" onClick={() => setBulkQaOpen(true)} size={isMobile ? 'small' : 'middle'}>Bulk AI review</Button>}
             {canCreate && <Button
               type="primary"
               icon={<PlusOutlined />}
@@ -676,11 +672,9 @@ const Dashboard = () => {
           </div>
         )}
 
-        {user?.isAdmin && <><ReviewQueueFilters filters={filters} />
-          <Button onClick={() => setBulkQaOpen(true)}>Bulk send to AI review</Button>
-          {bulkQaOpen && <BulkQaDialog open onClose={() => setBulkQaOpen(false)} onSent={refreshWarehouses} initialFilters={filters.queryParams} />}</>}
+        {user?.isAdmin && bulkQaOpen && <BulkQaDialog open onClose={() => setBulkQaOpen(false)} onSent={refreshWarehouses} initialFilters={filters.queryParams} />}
         <AppliedWarehouseFilters filters={filters} resultCount={total} loading={loading} />
-        {filtersVisible && <WarehouseFilterBar key={accessKey} filters={filters} />}
+        {filtersVisible && <WarehouseFilterBar filters={filters} reviewContent={canReview ? <ReviewQueueFilters filters={filters} /> : null} />}
 
         {searchMeta?.mode === 'ids' && (searchMeta.missingIds.length > 0 || searchMeta.excludedIds.length > 0) && (
           <Alert
@@ -798,7 +792,6 @@ const Dashboard = () => {
                   </div>
                 }>
                   <MapView
-                    key={accessKey}
                     filters={debouncedParams}
                     refreshKey={refreshVersion}
                     active={!authLoading && isAuthenticated && hasDashboardAccess}

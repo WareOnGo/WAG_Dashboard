@@ -1,0 +1,140 @@
+.aiq-dashboard-controls {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin-block: 12px 8px;
+}
+
+.aiq-dashboard-controls__toolbar,
+.aiq-dashboard-controls__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.aiq-dashboard-controls__status {
+  flex-wrap: wrap;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.aiq-dashboard-controls .ant-tag {
+  margin: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.aiq-dashboard-controls .ant-btn {
+  min-height: 32px;
+  height: auto;
+  font-size: 12px;
+  border-radius: 6px;
+}
+
+.aiq-dashboard-controls__action {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: left;
+}
+
+.simple-warehouse-card .aiq-dashboard-controls__action:not(:disabled) {
+  color: var(--accent-primary);
+  background: var(--accent-light);
+  border-color: transparent;
+}
+
+.simple-warehouse-card .aiq-dashboard-controls__action:not(:disabled):hover {
+  border-color: var(--accent-primary);
+}
+
+.aiq-dashboard-controls__more { flex: 0 0 32px; padding: 0; }
+
+.aiq-dashboard-controls__queued {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.aiq-dashboard-controls__reason {
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--border-control);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+@media (max-width: 767px) {
+  .aiq-dashboard-controls .ant-btn { min-height: 44px; }
+  .aiq-dashboard-controls__more { flex-basis: 44px; }
+}
+
+/* In warehouse details the two actions share one toolbar. */
+.fr-warehouse-actions:has(> .aiq-dashboard-controls) {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.fr-warehouse-actions .aiq-dashboard-controls {
+  margin: 0;
+  display: flex;
+  flex-flow: row-reverse wrap;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.fr-warehouse-actions > .ant-btn,
+.fr-warehouse-actions .aiq-dashboard-controls__action.ant-btn {
+  min-height: 44px;
+  height: auto;
+  font-size: 14px;
+  border-radius: 6px;
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+}
+
+@media (min-width: 521px) {
+  .fr-warehouse-actions:has(> .aiq-dashboard-controls) > .ant-btn:only-of-type,
+  .fr-warehouse-actions .aiq-dashboard-controls__action {
+    min-width: 196px;
+  }
+}
+
+@media (max-width: 520px) {
+  .fr-warehouse-actions:has(> .aiq-dashboard-controls) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 8px;
+  }
+  .fr-warehouse-actions .aiq-dashboard-controls:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+  .fr-warehouse-actions .aiq-dashboard-controls__toolbar {
+    width: 100%;
+    align-self: stretch;
+  }
+  .fr-warehouse-actions > .ant-btn,
+  .fr-warehouse-actions .aiq-dashboard-controls__action.ant-btn {
+    gap: 6px;
+    font-size: 13px;
+    line-height: 1.25;
+    padding: 6px;
+  }
+  .fr-warehouse-actions .aiq-dashboard-controls__action:has(.aiq-dashboard-controls__reason) {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  .fr-warehouse-actions .aiq-dashboard-controls__reason {
+    flex-basis: 100%;
+    border: none;
+    padding: 0;
+  }
+}
