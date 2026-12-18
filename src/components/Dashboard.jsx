@@ -416,7 +416,7 @@ const DashboardContent = ({ accessKey, session, splitViewEnabled, setSplitViewEn
                 {
                   operationType,
                   onError: errorInfo => { if (isCurrent()) showErrorMessage(errorInfo, { prefix: 'Failed to create warehouse', showDetails: true }); },
-                  maxRetries: 1
+                  maxRetries: 0
                 }
               );
             }
@@ -444,7 +444,7 @@ const DashboardContent = ({ accessKey, session, splitViewEnabled, setSplitViewEn
                 content: (
                   <div>
                     <p style={{ marginBottom: 12 }}>
-                      {formData.warehouseType} in {formData.city} is live.
+                      {formData.warehouseType} in {formData.city} was published at submission.
                     </p>
                     <p style={{ marginBottom: 4, color: 'rgba(255, 255, 255, 0.65)' }}>
                       Warehouse ID:
@@ -465,7 +465,7 @@ const DashboardContent = ({ accessKey, session, splitViewEnabled, setSplitViewEn
                 content: (
                   <div>
                     <p style={{ marginBottom: 12 }}>
-                      {formData.warehouseType} in {formData.city} is pending admin approval.
+                      {formData.warehouseType} in {formData.city} was sent for admin review.
                     </p>
                     <p style={{ marginBottom: 4, color: 'rgba(255, 255, 255, 0.65)' }}>
                       Reference ID — save this to track it later:

@@ -81,7 +81,11 @@ export const warehouseService = {
    * @returns {Promise} Created warehouse object
    */
   create: async (warehouseData) => {
-    return apiClient.post('/warehouses', warehouseData);
+    const { submissionKey, ...payload } = warehouseData;
+    if (!submissionKey) return apiClient.post('/warehouses', payload);
+    return apiClient.post('/warehouses', payload, {
+      headers: { 'Idempotency-Key': submissionKey },
+    });
   },
 
   /**

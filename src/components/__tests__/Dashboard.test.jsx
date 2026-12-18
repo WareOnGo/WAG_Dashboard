@@ -25,9 +25,13 @@ vi.mock('../../services/warehouseService', () => ({
 vi.mock('../../services/imageLabelService', () => ({
   imageLabelService: { invalidate: vi.fn(), getCached: vi.fn(), getForWarehouse: vi.fn() },
 }));
-vi.mock('../../utils/errorHandler', async importOriginal => ({
-  ...await importOriginal(), withRetry: fn => fn(), clearErrors: vi.fn(), showSuccessMessage: vi.fn(),
-}));
+vi.mock('../../utils/errorHandler', async importOriginal => {
+  const real = await importOriginal();
+  return {
+    ...real, clearErrors: vi.fn(), showSuccessMessage: vi.fn(),
+    withRetry: (fn, options) => options.operationType === 'create' ? real.withRetry(fn, options) : fn(),
+  };
+});
 // Form behavior has its own real-component suite. Here the form is the boundary
 // for testing the dashboard's confirmation, persistence, and refresh behavior.
 vi.mock('../WarehouseForm', () => ({ default: ({ visible, initialData, onSubmit, onCancel, availabilityOnly }) => visible && (
@@ -290,8 +294,21 @@ describe('Dashboard mutations', () => {
     expect(warehouseService.create).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByText('Yes, Create'));
     expect((await screen.findAllByText(title)).length).toBeGreaterThan(0);
+    expect(screen.getByText(receipt.warehouseId ? /was published at submission/ : /was sent for admin review/)).toBeInTheDocument();
     await waitFor(() => expect(warehouseService.list).toHaveBeenCalledTimes(calls));
     expect(screen.queryByRole('dialog', { name: 'Warehouse editor' })).not.toBeInTheDocument();
+  });
+
+  it('one confirmation sends only one create if the response is lost', async () => {
+    warehouseService.create.mockRejectedValue(new Error('Network Error'));
+    open();
+    await loaded();
+    fireEvent.click(screen.getByText('Add Warehouse').closest('button'));
+    fireEvent.click(await screen.findByText('Submit warehouse'));
+    fireEvent.click(await screen.findByText('Yes, Create'));
+    await screen.findByText(/Failed to create warehouse/, {}, { timeout: 3000 });
+    expect(warehouseService.create).toHaveBeenCalledOnce();
+    expect(screen.getByRole('dialog', { name: 'Warehouse editor' })).toBeInTheDocument();
   });
 
   it('does not create when confirmation is cancelled', async () => {

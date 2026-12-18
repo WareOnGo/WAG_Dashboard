@@ -71,18 +71,53 @@ test('an older open dashboard cannot create an incomplete new warehouse', async 
   expect(await server.prisma.stagedWarehouse.count({ where: { address: 'Older dashboard client' } })).toBe(0);
 });
 
+async function fillBts(page, address) {
+  await create(page, address);
+  await data(page, 'warehouseType').selectOption('BTS');
+  await field(page, 'Compliances').fill('');
+  await data(page, 'ratePerSqft').fill('');
+  await data(page, 'land_parcel_size').fill('2');
+  await page.getByLabel('Handover mode').selectOption('Variable');
+  await page.getByLabel('Handover lead time').fill('9');
+  await page.getByLabel('Handover unit').selectOption('Months');
+}
+
+for (const auto of [false, true]) {
+  test(`lost create receipt replays the original Dashboard submission (auto=${auto})`, async ({ page }) => {
+    await server.settings.setAutoApprove(auto);
+    await fillBts(page, `Lost Dashboard receipt ${auto}`);
+    const button = page.getByRole('button', { name: 'Create Warehouse', exact: true });
+    const before = [await server.prisma.stagedWarehouse.count(), await server.prisma.warehouse.count()];
+    const url = server.url + '/api/warehouses';
+    let original;
+    const keys = [];
+    page.on('request', req => { if (req.url() === url) keys.push(req.headers()['idempotency-key']); });
+    await page.route(url, async route => {
+      const saved = await route.fetch();
+      expect(saved.status()).toBe(201);
+      original = await saved.json();
+      await route.abort('internetdisconnected');
+    }, { times: 1 });
+    const failure = page.waitForEvent('requestfailed', req => req.url() === url);
+    await button.click();
+    await failure;
+    await expect(button).toBeEnabled();
+    await button.click();
+    await expect(page.getByTestId('receipt')).toBeVisible();
+    expect(await receipt(page)).toEqual(original);
+    expect(original.autoApproved).toBe(auto);
+    expect(keys[0]).toBeTruthy();
+    expect(keys).toEqual([keys[0], keys[0]]);
+    expect(await server.prisma.stagedWarehouse.count()).toBe(before[0] + 1);
+    expect(await server.prisma.warehouse.count()).toBe(before[1] + Number(auto));
+  });
+}
+
 for (const width of [320, 390, 1280]) {
   test.describe(`dashboard at ${width}px`, () => {
     test.use({ viewport: { width, height: 850 }, isMobile: width < 768, hasTouch: width < 768 });
     test('BTS saves without building answers, approves, and restores requirements when its type changes', async ({ page, request }) => {
-      await create(page, `BTS dashboard ${width}`);
-      await data(page, 'warehouseType').selectOption('BTS');
-      await field(page, 'Compliances').fill('');
-      await data(page, 'ratePerSqft').fill('');
-      await data(page, 'land_parcel_size').fill('2');
-      await page.getByLabel('Handover mode').selectOption('Variable');
-      await page.getByLabel('Handover lead time').fill('9');
-      await page.getByLabel('Handover unit').selectOption('Months');
+      await fillBts(page, `BTS dashboard ${width}`);
       await noOverflow(page);
       await press(page, page.getByRole('button', { name: 'Create Warehouse', exact: true }));
       await expect(page.getByTestId('receipt')).toBeVisible();

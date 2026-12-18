@@ -298,6 +298,7 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
   // Reset form when modal opens
   const [initialSnapshot, setInitialSnapshot] = useState(null);
   const [contactTouched, setContactTouched] = useState(false);
+  const submissionKey = useRef(null);
   const availabilitySnapshot = useRef(null);
   const [formBaseline, setFormBaseline] = useState(null);
   const reviewDateTouched = useRef(false);
@@ -305,6 +306,7 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
   const [zoneTouched, setZoneTouched] = useState(false);
   useEffect(() => {
     if (visible) {
+      submissionKey.current = null;
       const initialValues = toFormValues(initialData);
       setValues(hydrateValues({ ...initialValues,
         uploadedBy: initialData ? initialData.uploadedBy || '' : user?.email || '',
@@ -622,7 +624,13 @@ const WarehouseForm = ({ visible, onCancel, onSubmit, initialData = null, loadin
 
     setSubmitting(true);
     try {
-      await onSubmit(buildPayload());
+      const payload = buildPayload();
+      if (!isEditing) {
+        submissionKey.current ??= crypto.randomUUID();
+        payload.submissionKey = submissionKey.current;
+      }
+      await onSubmit(payload);
+      submissionKey.current = null;
       setValues(hydrateValues(INITIAL_VALUES));
     } catch (err) {
       if (import.meta.env.DEV) console.error('Form submission error:', err);

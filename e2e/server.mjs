@@ -19,6 +19,8 @@ export async function startServer({ port = 0, corsOrigins = [], existingSchema }
   const url = new URL(baseUrl);
   url.searchParams.set('schema', schema);
   Object.assign(process.env, {
+    // The warehouse detail response signs the review revision.
+    JWT_SECRET: randomBytes(32).toString('hex'),
     NODE_ENV: 'production', DATABASE_URL: url.toString(), DIRECT_URL: url.toString(),
     GUPSHUP_ENABLED: 'false', OPENAI_API_KEY: '', MAPBOX_ACCESS_TOKEN: '',
   });
