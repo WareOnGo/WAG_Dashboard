@@ -103,3 +103,19 @@ it('prefills readable server suggestions while preserving saved notes and reject
     draft({ decision: 'REJECTED', admin_note: 'This flag is incorrect.', decision_reason: 'INCORRECT' })
   ).toMatchObject({ selected: false, rejectionNote: 'This flag is incorrect.', reason: 'INCORRECT' });
 });
+
+it('keeps phone and photo summaries out of the editable warehouse and assigns one automatic gallery finding', () => {
+  const context = { media: { images: ['original.jpg'] }, contactNumber: 'masked', googleLocation: 'link' };
+  const row = {
+    warehouse_id: 1,
+    fields: { media: { imageCount: 1, verified: true }, contactNumber: { validation: 'PHONE_INVALID' }, googleLocation: 'Provided' },
+    candidates: [{ field_key: 'media', source: 'MACHINE', decision: 'PENDING', findings: [{ explanation: 'Add photos.' }] }],
+    manual_fields: [{ key: 'media', value: context.media, context_hash: 'a'.repeat(64) }]
+  };
+  expect(snapshotWarehouse(row, context)).toMatchObject(context);
+  expect(formatValue(row.fields.contactNumber, { key: 'contactNumber' })).toBe('Invalid number format');
+  expect(formatValue(row.fields.media, { key: 'media' })).toContain('1 photo');
+  expect(reviewPayload(row, initialReview(row))).toMatchObject({
+    machine: [{ field_key: 'media', decision: 'APPROVED' }], human: []
+  });
+});

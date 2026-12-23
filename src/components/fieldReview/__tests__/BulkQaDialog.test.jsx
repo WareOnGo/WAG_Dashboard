@@ -105,7 +105,7 @@ it('previews only the visible bulk selection and describes it before anything is
   render(<App><BulkQaDialog open onClose={() => {}} initialFilters={{ search: 'hidden', minArea: 50000, reviewedStatus: 'reviewed', city: 'Bhiwandi' }} /></App>);
   fireEvent.click(screen.getByRole('button', { name: 'Preview count' }));
   expect(await screen.findByText('1 of 2 warehouses ready')).toBeInTheDocument();
-  expect(screen.getByText('Not PEB (1)')).toBeInTheDocument();
+  expect(screen.getByText('Outside QA scope (1)')).toBeInTheDocument();
   expect(aiQaService.preview).toHaveBeenCalledWith({ city: 'Bhiwandi' });
   expect(aiQaService.send).not.toHaveBeenCalled();
 });

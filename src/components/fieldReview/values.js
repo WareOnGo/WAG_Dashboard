@@ -16,6 +16,11 @@ export const STATUS_LABEL = {
 };
 export const isActiveFlag = flag => ['NEEDS_RESPONSE', 'AWAITING_ADMIN', 'CHANGES_REQUESTED'].includes(flag.status);
 export const formatValue = (value, field = {}) => {
+  if (field.key === 'media' && Number.isInteger(value?.imageCount)) return value.imageCount + (value.imageCount === 1 ? ' photo' : ' photos');
+  if (value?.validation) return ({
+    PHONE_VALID: 'Valid number format', PHONE_INVALID: 'Invalid number format',
+    ALT_NAME_OK: 'No phone number detected', ALT_NAME_INVALID: 'Invalid name', ALT_CONTAINS_PHONE: 'Contains a phone number'
+  })[value.validation] || 'Private field';
   if (field.type === 'media') {
     const files = mediaKinds.flatMap(kind => (value?.[kind] || []).map(mediaFileName));
     return files.length ? files.join(', ') : 'No media uploaded';

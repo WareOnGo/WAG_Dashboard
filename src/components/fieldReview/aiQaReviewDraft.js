@@ -13,6 +13,8 @@ export function snapshotWarehouse(row, context = {}) {
     imageLabels: context.imageLabels || {}
   };
   for (const [key, value] of Object.entries(row.fields)) {
+    // Private QA summaries must never overwrite real values in the details view.
+    if (['media', 'contactNumber', 'alt_phone_number', 'ownerAltPoc', 'googleLocation'].includes(key)) continue;
     if (key.startsWith('warehouseData.')) warehouse.WarehouseData[key.slice('warehouseData.'.length)] = value;
     else if (key === 'availabilityReview' || key === 'handover') Object.assign(warehouse, value);
     else warehouse[key] = value;

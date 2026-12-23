@@ -160,6 +160,8 @@ export default function ReviewField({
   <div className="fr-field-head"><div><span className="fr-section">{field.section}</span><h3 id={'fr-heading-' + flag.id}>{field.label}</h3></div>
    <Tag color={flag.status === 'VERIFIED' ? 'green' : cancelled ? 'default' : awaiting ? 'purple' : 'orange'}>{STATUS_LABEL[flag.status]}</Tag></div>
   <div className="fr-current">Current warehouse value {showValue(values.currentValue)}</div>
+  {flag.legacyImages && <p className="fr-help">These photos come from an older record. QA counts photos in the saved gallery.
+    Propose and verify a correction to save the selected photos there.</p>}
   <div className="fr-comment"><small>{flag.createdBy || 'Reviewer not recorded'} · {time(flag.createdAt)}</small>
     {flag.origin && <Tag className={flag.origin === 'AI' ? 'fr-origin-ai' : 'fr-origin-human'}>{flag.origin === 'AI' ? 'AI' : 'Human'}</Tag>}
     {flag.comment}</div>

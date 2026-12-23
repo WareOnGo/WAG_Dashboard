@@ -43,7 +43,7 @@ it('opens Run QA empty, previews the unique ID count and displays the skipped ID
   fireEvent.click(screen.getByRole('button', { name: 'Run QA', exact: true }));
   await waitFor(() => expect(aiQaService.createRun).toHaveBeenCalledWith([1, 2]));
   expect(await screen.findByText('1 sent · 1 not sent')).toBeInTheDocument();
-  fireEvent.click(screen.getByText('Not PEB (1)'));
+  fireEvent.click(screen.getByText('Outside QA scope (1)'));
   expect(screen.getByText('WH2')).toBeInTheDocument();
 });
 it('blocks sending the previous IDs after an upload fails until they are checked again', async () => {
@@ -163,7 +163,7 @@ it('submits once, disables repeat clicks while sending, then shows a queued stat
 
 it.each([
   ['SKIPPED_BROKER', 'Broker listing'],
-  ['SKIPPED_WAREHOUSE_TYPE', 'Not PEB'],
+  ['SKIPPED_WAREHOUSE_TYPE', 'Outside QA scope'],
   ['SKIPPED_UNKNOWN', 'Ineligible'],
 ])('includes the %s reason inside the disabled send button and keeps manual review available', async (exclusion, explanation) => {
   aiQaService.summaries.mockResolvedValue([{ warehouse_id: 1, exclusion }]);

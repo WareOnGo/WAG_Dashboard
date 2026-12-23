@@ -390,7 +390,7 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
       <div className="fr-queue-results dashboard-card-results" ref={resultsRef}>
         {!error &&
           (!loading && !rows.length ? (
-            <Empty description={activeFilterCount ? 'No AI reviews match these filters.' : showHistory ? 'No PEB evaluations in this review history.' : 'No PEB warehouses awaiting AI review.'} />
+            <Empty description={activeFilterCount ? 'No AI reviews match these filters.' : showHistory ? 'No PEB or Shed evaluations in this review history.' : 'No PEB or Shed warehouses awaiting AI review.'} />
           ) : (
             <CardView
               warehouses={cardRows}
@@ -446,7 +446,7 @@ export default function AiQaStage({ onCountChange, reviewerEmail = '', onReviewe
               label:
                 r.id === 'inbox'
                   ? 'All batches'
-                  : `${r.eligible_warehouse_count ?? r.warehouse_count} PEB warehouses · ${new Date(r.generated_at_utc).toLocaleString('en-IN')}`
+                  : `${r.eligible_warehouse_count ?? r.warehouse_count} PEB and Shed warehouses · ${new Date(r.generated_at_utc).toLocaleString('en-IN')}`
             }))}
           />
           <p className="fr-help">

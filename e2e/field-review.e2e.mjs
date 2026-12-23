@@ -753,6 +753,76 @@ for (const width of [1280, 390]) test.describe('field review at ' + width + 'px'
     await expect(area.getByRole('button', { name: 'Submit for verification', exact: true })).toBeEnabled();
     await expect(docks.getByRole('button', { name: 'Submit for verification', exact: true })).toHaveCount(0);
   });
+  async function assignShedQa(fields, notes) {
+    const admin = { id: 1, email: 'admin@wareongo.com', name: 'Meera Shah' };
+    const where = { id: 4821 };
+    await server.db.warehouse.update({ where, data: { warehouseType: 'Shed', ...fields } });
+    const { service, repository, result } = server.qa;
+    const run = await service.create({
+      request_id: randomUUID(), warehouse_ids: [4821], mode: 'BACKFILL', model: 'gpt-6.2-sol',
+    }, admin);
+    const item = await repository.claim();
+    await repository.finish(item, { result: result(item.snapshot) });
+    const review = await service.detail(run.id, 4821, admin);
+    for (const key of Object.keys(notes)) {
+      expect(review.candidates.find(c => c.field_key === key)?.verdict).toBe('BAD');
+    }
+    const machine = review.candidates.map(({ field_key }) => notes[field_key]
+      ? { field_key, decision: 'APPROVED', reason: null, note: notes[field_key] }
+      : { field_key, decision: 'REJECTED', reason: 'NOT_ACTIONABLE', note: 'Outside this review.' });
+    const saved = await service.mutate(run.id, 4821, 'confirm', {
+      request_id: randomUUID(), expected_version: review.version, assignee_id: 2, review: { machine, human: [] },
+    }, admin);
+    const reviewPath = role => server.url + '/field-reviews?role=' + role + '&review=' + saved.handoff.review_id;
+    return { where, reviewPath, review };
+  }
+  test('QA accepts missing units only after explicit selection and reviewer approval', async ({ page }) => {
+    const original = { dockDimension: '8x10', floorStrengthPerSqm: '4' };
+    const { where, reviewPath } = await assignShedQa(original, {
+      dockDimension: 'Confirm opening units.', floorStrengthPerSqm: 'Confirm load units.'
+    });
+    const units = [['Dock Dimension', 'feet'], ['Floor Strength', 'tonnes/sq m']];
+    await page.goto(reviewPath('employee'));
+    for (const [name, unit] of units) {
+      const section = flag(page, name);
+      const choice = section.getByLabel(name + ' unit', { exact: true });
+      await expect(choice).toHaveValue('');
+      await choice.selectOption(unit);
+      await section.getByLabel('Verification note *', { exact: true }).fill('Confirmed with owner in ' + unit);
+      await section.getByRole('button', { name: 'Submit for verification', exact: true }).click();
+      await expect(section.getByText('Awaiting reviewer', { exact: true })).toBeVisible();
+    }
+    expect(await server.db.warehouse.findUnique({ where })).toMatchObject(original);
+    await page.goto(reviewPath('admin'));
+    for (const [name] of units) {
+      const section = flag(page, name);
+      await section.getByRole('button', { name: 'Approve & close', exact: true }).click();
+      await expect(section.getByText('Verified & closed', { exact: true })).toBeVisible();
+    }
+    expect(await server.db.warehouse.findUnique({ where })).toMatchObject({
+      dockDimension: '8 x 10 feet', floorStrengthPerSqm: '4 tonnes/sq m'
+    });
+  });
+  test('a Shed QA dock correction from a ratio to 02 reaches the employee and requires approval', async ({ page }) => {
+    const { where, reviewPath, review } = await assignShedQa(
+      { numberOfDocks: '1:10000' }, { numberOfDocks: 'Confirm the dock count and replace the ratio.' }
+    );
+    expect(review.candidates.find(c => c.field_key === 'numberOfDocks').findings)
+      .toContainEqual(expect.objectContaining({ case_code: 'DOCK_FORMAT', verdict: 'BAD' }));
+    await page.goto(reviewPath('employee'));
+    const docks = flag(page, 'Number of Docks');
+    const count = docks.getByLabel('Proposed Number of Docks');
+    await count.fill('02');
+    await docks.getByLabel('Verification note *', { exact: true }).fill('Confirmed two loading docks.');
+    await docks.getByRole('button', { name: 'Submit for verification', exact: true }).click();
+    await expect(docks.getByText('Awaiting reviewer', { exact: true })).toBeVisible();
+    expect((await server.db.warehouse.findUnique({ where })).numberOfDocks).toBe('1:10000');
+    await page.goto(reviewPath('admin'));
+    await docks.getByRole('button', { name: 'Approve & close', exact: true }).click();
+    await expect(docks.getByText('Verified & closed', { exact: true })).toBeVisible();
+    expect((await server.db.warehouse.findUnique({ where })).numberOfDocks).toBe('02');
+  });
+
   test('uses the current form controls and stages only the proposed values', async ({ page }) => {
     const keys = ['handover', 'state', 'city', 'totalSpaceSqft', 'clearHeightFt', 'warehouseData.dimensions'];
     const review = await server.service.create({ requestId: randomUUID(), warehouseId: 4821,

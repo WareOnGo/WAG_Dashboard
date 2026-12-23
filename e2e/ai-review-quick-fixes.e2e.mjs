@@ -28,8 +28,8 @@ async function checkReviewActions(page, width, id) {
   const send = container => container.getByRole('button', { name: 'Send to AI review', exact: true });
   if (excluded) {
     await expect(send(warehouse)).toBeDisabled();
-    await expect(send(warehouse)).toHaveAccessibleDescription('Not PEB');
-    await expect(send(warehouse).getByText('Not PEB')).toBeVisible();
+    await expect(send(warehouse)).toHaveAccessibleDescription('Outside QA scope');
+    await expect(send(warehouse).getByText('Outside QA scope')).toBeVisible();
     await warehouse.screenshot({ path: test.info().outputPath(`excluded-card-${width}.png`), animations: 'disabled' });
   } else {
     await expect(send(warehouse)).toBeEnabled();
@@ -41,7 +41,7 @@ async function checkReviewActions(page, width, id) {
   await expect(flag).toBeEnabled();
   if (excluded) {
     await expect(send(toolbar)).toBeDisabled();
-    await expect(send(toolbar).getByText('Not PEB')).toBeVisible();
+    await expect(send(toolbar).getByText('Outside QA scope')).toBeVisible();
   } else {
     await expect(send(toolbar)).toBeEnabled();
   }

@@ -6,7 +6,7 @@ import { aiQaService } from '../../services/aiQaService';
 import { aiQaStage } from './aiQaStages';
 import './AiReviewControls.css';
 
-const exclusionLabels = { SKIPPED_BROKER: 'Broker listing', SKIPPED_WAREHOUSE_TYPE: 'Not PEB' };
+const exclusionLabels = { SKIPPED_BROKER: 'Broker listing', SKIPPED_WAREHOUSE_TYPE: 'Outside QA scope' };
 
 export default function AiReviewControls({ warehouse }) {
   const context = useContext(AiReviewContext);

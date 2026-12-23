@@ -43,6 +43,18 @@ beforeEach(() => {
   aiQaService.detail.mockResolvedValue(row());
 });
 
+it('keeps the automatic count separate from visible photos and assigns one media decision', async () => {
+  const saved = row();
+  saved.fields.media = { imageCount: 0, verified: true };
+  saved.candidates.push({ field_key: 'media', source: 'MACHINE', decision: 'PENDING',
+    suggested_note: 'Check the gallery.', findings: [] });
+  aiQaService.detail.mockResolvedValue(saved);
+  mount();
+  expect(await screen.findByText(/QA counted 0 distinct saved photos/)).toBeVisible();
+  expect(screen.getByRole('checkbox', { name: 'Flag Media section' })).toBeChecked();
+  expect(document.querySelector('img[src="https://media.example/warehouse.jpg"]')).toBeInTheDocument();
+});
+
 it('distinguishes a human media flag from an AI finding and blocks review without a comment', async () => {
   mount();
   const checkbox = await screen.findByRole('checkbox', { name: 'Flag Media section' });

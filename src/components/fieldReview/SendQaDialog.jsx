@@ -49,7 +49,7 @@ export default function SendQaDialog({ open, onClose, onSent }) {
   }
   return <Modal title="Run warehouse QA" open={open} onCancel={onClose} closable={!busy} keyboard={!busy} maskClosable={false}
     footer={<><Button disabled={busy} onClick={onClose}>{summary ? 'Done' : 'Cancel'}</Button><Button type="primary" loading={busy} disabled={importFailed || !!parsed.error || !parsed.ids.length || !!summary && !error} onClick={send}>Run QA</Button></>}>
-    <p>Send PEB warehouses for AI review. Existing reviews, other warehouse types and missing IDs are skipped.</p>
+    <p>Send PEB and Shed warehouses for AI review. Existing reviews, other warehouse types and missing IDs are skipped.</p>
     <label className="fr-label" htmlFor="aiq-batch-ids">Warehouse IDs</label>
     <Input.TextArea id="aiq-batch-ids" value={text} disabled={busy} onChange={e => changeIds(e.target.value)} autoSize={{ minRows: 3, maxRows: 8 }} />
     <p aria-live="polite">{parsed.ids.length} unique warehouse IDs found</p>

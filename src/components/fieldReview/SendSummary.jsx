@@ -1,4 +1,4 @@
-const labels = { sent: 'Sent', already_in_review: 'Already in review', already_reviewed: 'Already reviewed', not_peb: 'Not PEB', broker: 'Broker listing', not_found: 'ID not found' };
+const labels = { sent: 'Sent', already_in_review: 'Already in review', already_reviewed: 'Already reviewed', not_peb: 'Outside QA scope', broker: 'Broker listing', not_found: 'ID not found' };
 export function SendBreakdown({ summary = {}, preview = false }) {
   return Object.entries(summary).filter(([, ids]) => ids.length).map(([key, ids]) => <details key={key}>
     <summary>{preview && key === 'sent' ? 'Ready to send' : labels[key] || key} ({ids.length})</summary>

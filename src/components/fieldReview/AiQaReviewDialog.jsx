@@ -174,7 +174,8 @@ export default function AiQaReviewDialog({
   const incomplete = row.coverage.ai_status !== 'COMPLETED' || policyChanged;
   const live = config.handoff_mode === 'FIELD_REVIEW';
   const fields = [
-    ...config.registry.filter((field) => Object.hasOwn(row.fields, field.key)),
+    ...config.registry.filter((field) => Object.hasOwn(row.fields, field.key)
+      && !row.manual_fields?.some(context => context.key === field.key)),
     ...(row.manual_fields || [])
   ];
   const candidates = new Map(row.candidates.map((candidate) => [candidate.field_key, candidate]));
@@ -276,6 +277,12 @@ export default function AiQaReviewDialog({
       if (candidate?.source === 'MACHINE')
         return (
           <>
+            {field.key === 'media' && Number.isInteger(row.fields.media?.imageCount) && (
+              <p className="fr-help">
+                QA counted {row.fields.media.imageCount} distinct saved {row.fields.media.imageCount === 1 ? 'photo' : 'photos'}.
+                The gallery may also show legacy photos or later edits.
+              </p>
+            )}
             {!checked && (
               <p className="fr-help">
                 AI flag excluded · {reasons.find(([id]) => id === current[field.key]?.reason)?.[1]}
@@ -378,7 +385,7 @@ export default function AiQaReviewDialog({
       ) : outOfScope ? (
         <Alert
           type="info"
-          message="This saved review is outside the current PEB-only QA scope. Its history is retained; approval and assignment are disabled."
+          message="This saved review is outside the current PEB and Shed QA scope. Its history is retained; approval and assignment are disabled."
         />
       ) : frozen ? (
         <Alert
